@@ -15,6 +15,8 @@ htmlcov/
 # Node / frontend
 node_modules/
 frontend/dist/
+frontend/e2e/.out/
+backend/staticfiles/
 
 # Dữ liệu lớn (không commit)
 kho_du_lieu/
@@ -28,3 +30,10 @@ media/
 .DS_Store
 .vscode/
 .idea/
+
+# Báo cáo, video demo, tệp khoá của Word, tệp nháp của công cụ thiết kế (không đưa lên kho)
+/*.docx
+/*.pdf
+~$*
+demo_output/
+.hallmark/

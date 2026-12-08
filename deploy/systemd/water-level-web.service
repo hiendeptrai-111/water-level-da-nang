@@ -1,0 +1,16 @@
+# MẪU – không tự cài. Linux (systemd): API Django chạy bằng gunicorn sau nginx/Caddy (HTTPS).
+#   cd backend && .venv/bin/python manage.py collectstatic --noinput   (một lần sau mỗi lần cập nhật)
+[Unit]
+Description=Water level Da Nang - API (gunicorn)
+After=network-online.target
+
+[Service]
+User=water
+WorkingDirectory=/srv/water-level-da-nang/backend
+EnvironmentFile=/srv/water-level-da-nang/backend/.env
+ExecStart=/srv/water-level-da-nang/backend/.venv/bin/gunicorn config.wsgi:application \
+    --bind 127.0.0.1:8000 --workers 3 --timeout 120 --access-logfile -
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

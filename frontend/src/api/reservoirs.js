@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useSite } from '../site/SiteContext'
+import { toLocalInput } from '../utils/format'
 import { api } from './client'
 
 /** Alert levels, same colours and words on every screen (spec 6.4). */
@@ -19,27 +21,33 @@ export const ADVICE = {
 
 /**
  * Simulation mode lives in the URL (?simulation=1&at=YYYY-MM-DDTHH:MM) so it can be shared
- * and survives a reload. Returns the params to pass to the API.
+ * and survives a reload. In demo mode (switched on by an admin, see SiteContext) every page
+ * shows the replayed data: at the hour of the time slider (?at=), else the admin's demo hour.
+ * Returns the params to pass to the API.
  */
 export function useViewMode() {
   const [search, setSearch] = useSearchParams()
-  const simulation = search.get('simulation') === '1'
-  const at = search.get('at') || ''
+  const site = useSite()
+  const demo = Boolean(site.demo_mode)
+  const simulation = demo || search.get('simulation') === '1'
+  const at = search.get('at') || (demo ? toLocalInput(site.demo_at) : '')
   const params = simulation ? { simulation: 1, ...(at ? { at } : {}) } : {}
   const setMode = useCallback((sim, newAt) => {
     setSearch((prev) => {
       const next = new URLSearchParams(prev)
-      if (sim) {
-        next.set('simulation', '1')
+      if (sim || demo) {
+        if (!demo) next.set('simulation', '1')
         if (newAt) next.set('at', newAt); else next.delete('at')
       } else {
         next.delete('simulation'); next.delete('at')
       }
       return next
     }, { replace: true })
-  }, [setSearch])
-  const query = simulation ? `?${new URLSearchParams(params).toString()}` : ''
-  return { simulation, at, params, setMode, query }
+  }, [setSearch, demo])
+  // links keep the chosen hour; in demo mode simulation=1 is implied
+  const linkParams = demo ? (search.get('at') ? { at: search.get('at') } : {}) : params
+  const query = Object.keys(linkParams).length ? `?${new URLSearchParams(linkParams).toString()}` : ''
+  return { simulation, at, params, setMode, query, demo }
 }
 
 export function useSimulationInfo() {

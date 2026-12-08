@@ -349,3 +349,47 @@ class PermissionTests(RescueTestCase):
         self.assertEqual(len(public), 1)
         self.assertNotIn("reporter", public[0])
         self.assertNotIn(self.rescue.email, str(public))
+
+
+class AutoCloseTests(RescueTestCase):
+    """SOS 'Đã cứu' for too long -> closed by the system, then anonymised; 'Không liên lạc
+    được' stays open (never closed nor anonymised)."""
+
+    def rescued(self, phone, hours_ago):
+        sos = SOS.objects.get(code=self.send(phone=phone).data["code"])
+        services.change_status(sos, SOS.Status.RESCUED, self.rescue, "Đã cứu")
+        SOSHistory.objects.filter(sos=sos, to_status=SOS.Status.RESCUED).update(
+            time=timezone.now() - timedelta(hours=hours_ago))
+        return sos
+
+    def test_rescued_closed_after_48_hours(self):
+        old = self.rescued("0911000101", 49)
+        recent = self.rescued("0911000102", 47)
+        self.assertEqual(services.autoclose_rescued(), [old.code])
+        old.refresh_from_db()
+        recent.refresh_from_db()
+        self.assertEqual((old.status, recent.status), (SOS.Status.CLOSED, SOS.Status.RESCUED))
+        last = old.history.order_by("-time", "-id").first()
+        self.assertEqual((last.actor, last.actor_label, last.event), (None, "hệ thống", "auto_closed"))
+        self.assertIn("Tự đóng", last.note)
+        # then anonymised like any closed SOS
+        SOS.objects.filter(pk=old.pk).update(finished_at=timezone.now() - timedelta(days=91))
+        services.anonymize()
+        old.refresh_from_db()
+        self.assertEqual(old.phone, "")
+        self.assertIsNotNone(old.anonymized_at)
+
+    def test_unreachable_stays_open(self):
+        sos = SOS.objects.get(code=self.send(phone="0911000103").data["code"])
+        services.change_status(sos, SOS.Status.UNREACHABLE, self.rescue, "Không liên lạc được")
+        SOS.objects.filter(pk=sos.pk).update(updated_at=timezone.now() - timedelta(days=200))
+        SOSHistory.objects.filter(sos=sos).update(time=timezone.now() - timedelta(days=200))
+        self.assertEqual(services.autoclose_rescued(), [])
+        services.anonymize()
+        sos.refresh_from_db()
+        self.assertEqual(sos.status, SOS.Status.UNREACHABLE)
+        self.assertTrue(sos.is_open)
+        self.assertEqual(sos.phone, "0911000103")
+        # a new SOS from the same number updates it instead of creating a second one
+        res = self.send(phone="0911000103")
+        self.assertEqual(res.data["code"], sos.code)

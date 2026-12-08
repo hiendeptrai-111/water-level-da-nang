@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Admin – tổng quan điều hành</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tt{transition:background-color .6s ease,color .6s ease,border-color .6s ease}
+@media (prefers-reduced-motion: reduce){.tt{transition:none}}
+</style>
+</helmet>
+<div class="tt" style="font-family: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif; color: {{T.text}}; background: {{T.bg}}; min-height: 100vh; display: flex; flex-wrap: wrap; align-items: stretch">
+
+<nav aria-label="Điều hướng admin" class="tt" style="flex: 1 1 220px; max-width: 260px; min-width: 200px; box-sizing: border-box; background: {{T.panel}}; border-right: 1px solid {{T.border}}; padding: 18px 12px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 8px">
+<div aria-hidden="true" class="tt" style="width: 34px; height: 34px; border-radius: 10px; background: {{T.panel2}}; border: 1px solid {{T.border2}}; display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{T.river}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4l5 15H9z"></path><path d="M2 18c1.5 1 3 1 4.5 0s3-1 4.5 0"></path></svg>
+</div>
+<div style="display: flex; flex-direction: column">
+<span style="font-size: 14px; font-weight: 700">Giám sát hồ chứa</span>
+<span style="font-size: 12px; color: {{T.text3}}">Quản trị</span>
+</div>
+</div>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: {{T.text3}}; padding: 0 10px 4px">{{g.name}}</div>
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+<button type="button" onClick="{{it.pick}}" aria-current="{{it.current}}" class="tt" style="min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: 9px; background: {{it.bg}}; color: {{it.fg}}; font-family: inherit; font-size: 14px; font-weight: {{it.weight}}; text-align: left; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.icon}}"></path></svg>
+<span style="flex: 1 1 auto">{{it.label}}</span>
+<sc-if value="{{it.hasBadge}}" hint-placeholder-val="{{false}}">
+<span style="min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: {{it.badgeBg}}; color: {{it.badgeFg}}; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">{{it.badge}}</span>
+</sc-if>
+</button>
+</sc-for>
+</div>
+</sc-for>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 22px 24px 40px; display: flex; flex-direction: column; gap: 22px; max-width: 1180px">
+
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 700">Tổng quan</h1>
+<div style="font-size: 13px; color: {{T.text2}}">Số liệu 06:00 · 01/01/2026</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<span class="tt" style="font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 999px; background: {{T.panel2}}; border: 1px solid {{T.border2}}; color: {{T.text2}}">Số liệu minh hoạ</span>
+<button type="button" onClick="{{refresh}}" class="tt" style="min-height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 10px; border: 1px solid {{T.border2}}; background: {{T.panel}}; color: {{T.text}}; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"></path></svg>{{refreshLabel}}</button>
+<button type="button" onClick="{{toggleTheme}}" aria-label="Đổi chế độ sáng tối" class="tt" style="width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid {{T.border2}}; background: {{T.panel}}; color: {{T.text}}; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{themeIcon}}"></path></svg></button>
+</div>
+</header>
+
+<section aria-label="Cần xử lý ngay" style="display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 700; color: {{T.text2}}">Cần xử lý ngay</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+<sc-for list="{{actions}}" as="a" hint-placeholder-count="4">
+<div class="tt" style="background: {{T.panel}}; border: 1px solid {{a.border}}; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600">
+<span style="width: 10px; height: 10px; border-radius: 50%; background: {{a.dot}}; flex: none"></span>{{a.label}}</div>
+<div style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 40px; font-weight: 600; line-height: 1; color: {{a.numColor}}">{{a.count}}</div>
+<div style="font-size: 12px; color: {{T.text3}}">{{a.sub}}</div>
+<button type="button" class="tt" style="margin-top: auto; min-height: 40px; border-radius: 10px; border: {{a.btnBorder}}; background: {{a.btnBg}}; color: {{a.btnFg}}; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">{{a.btn}}</button>
+</div>
+</sc-for>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section aria-label="Bốn hồ chứa" class="tt" style="flex: 1.3 1 360px; min-width: 0; background: {{T.panel}}; border: 1px solid {{T.border}}; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 700">4 hồ chứa</h2>
+<a href="#" style="font-size: 13px; font-weight: 600; color: {{T.river}}; text-decoration: none">Xem bản đồ</a>
+</div>
+<sc-for list="{{dams}}" as="d" hint-placeholder-count="4">
+<div class="tt" style="min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 6px 4px; border-top: 1px solid {{T.border}}">
+<span style="width: 12px; height: 12px; border-radius: 50%; background: {{d.color}}; flex: none"></span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 14px; font-weight: 700">{{d.name}}</span>
+<span style="font-size: 12px; color: {{T.text3}}">{{d.alertText}}</span>
+</span>
+<sc-if value="{{d.spilling}}" hint-placeholder-val="{{false}}">
+<span style="font-size: 11px; font-weight: 700; color: {{T.riverLabel}}; padding: 3px 8px; border-radius: 999px; border: 1px solid {{T.riverGlow}}">Xả tràn</span>
+</sc-if>
+<span style="display: flex; flex-direction: column; align-items: flex-end">
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; font-weight: 600">{{d.level}} m</span>
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: {{T.text3}}">{{d.delta}}</span>
+</span>
+</div>
+</sc-for>
+</section>
+
+<section aria-label="Tình trạng hệ thống" class="tt" style="flex: 1 1 300px; min-width: 0; background: {{T.panel}}; border: 1px solid {{T.border}}; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0 0 4px; font-size: 15px; font-weight: 700">Tình trạng hệ thống</h2>
+<sc-for list="{{health}}" as="h" hint-placeholder-count="4">
+<div class="tt" style="min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 4px; border-top: 1px solid {{T.border}}">
+<span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; background: {{h.bg}}; color: {{h.fg}}; display: inline-flex; align-items: center; justify-content: center; flex: none">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="{{h.icon}}"></path></svg></span>
+<span style="flex: 1 1 auto; font-size: 14px">{{h.name}}</span>
+<span style="font-size: 12px; font-weight: 600; color: {{h.statusColor}}">{{h.status}}</span>
+</div>
+</sc-for>
+</section>
+</div>
+
+<section aria-label="Hoạt động gần đây" class="tt" style="background: {{T.panel}}; border: 1px solid {{T.border}}; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 700">Hoạt động gần đây</h2>
+<a href="#" style="font-size: 13px; font-weight: 600; color: {{T.river}}; text-decoration: none">Xem nhật ký</a>
+</div>
+<sc-for list="{{feed}}" as="f" hint-placeholder-count="5">
+<div class="tt" style="min-height: 40px; display: flex; align-items: center; gap: 12px; border-top: 1px solid {{T.border}}; font-size: 14px">
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: {{T.text3}}; width: 44px; flex: none">{{f.time}}</span>
+<span style="width: 8px; height: 8px; border-radius: 50%; background: {{f.dot}}; flex: none"></span>
+<span style="flex: 1 1 auto">{{f.text}}</span>
+</div>
+</sc-for>
+</section>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const h = new Date().getHours();
+    this.state = { theme: (h >= 6 && h < 18) ? 'light' : 'dark', nav: 'tong_quan', refreshed: false };
+  }
+  renderVals() {
+    const THEMES = {
+      dark: { bg: '#0A1622', panel: '#0F2133', panel2: '#13283D', border: '#1E3A55', border2: '#24425E', text: '#E6EDF4', text2: '#9DB0C3', text3: '#7F95AB', river: '#5DB0EC', riverLabel: '#8CCBF7', riverGlow: '#2A6EA6', navOn: '#16314B', btnBg: '#E6EDF4', btnFg: '#0A1622' },
+      light: { bg: '#EEF2F6', panel: '#FFFFFF', panel2: '#F4F7FA', border: '#D8E0E8', border2: '#CBD6E0', text: '#10243A', text2: '#3B5B78', text3: '#56687A', river: '#2E7FC1', riverLabel: '#1E5A93', riverGlow: '#9CC6E8', navOn: '#E8F1FA', btnBg: '#10243A', btnFg: '#FFFFFF' }
+    };
+    const isLight = this.state.theme === 'light';
+    const T = isLight ? THEMES.light : THEMES.dark;
+    const A = isLight
+      ? { ok: '#2F7A6B', okFg: '#FFFFFF', warn: '#D9A21B', warnFg: '#2A1E00', bad: '#A8361B', badFg: '#FFFFFF' }
+      : { ok: '#3FB68B', okFg: '#062016', warn: '#F2B544', warnFg: '#2A1E00', bad: '#FF6B4A', badFg: '#2A0A03' };
+
+    const ICON = {
+      home: 'M4 10l8-6 8 6v10H4zM10 20v-6h4v6',
+      sos: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 8v5M12 16v.5',
+      bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+      drop: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z',
+      dam: 'M9 3h4l5 15H9zM3 20h18',
+      chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+      users: 'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.6',
+      clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2',
+      list: 'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5'
+    };
+    const NAV = [
+      { name: 'Điều hành', items: [
+        { id: 'tong_quan', label: 'Tổng quan', icon: ICON.home },
+        { id: 'sos', label: 'Điều phối SOS', icon: ICON.sos, badge: 4, tone: 'bad' },
+        { id: 'canh_bao', label: 'Cảnh báo', icon: ICON.bell },
+        { id: 'diem_ngap', label: 'Điểm ngập', icon: ICON.drop, badge: 2, tone: 'warn' }
+      ] },
+      { name: 'Dữ liệu', items: [
+        { id: 'ho_chua', label: 'Hồ chứa, ngưỡng', icon: ICON.dam },
+        { id: 'thong_ke', label: 'Thống kê', icon: ICON.chart }
+      ] },
+      { name: 'Hệ thống', items: [
+        { id: 'nguoi_dung', label: 'Người dùng, đội', icon: ICON.users },
+        { id: 'dinh_ky', label: 'Việc định kỳ', icon: ICON.clock, badge: 1, tone: 'warn' },
+        { id: 'nhat_ky', label: 'Nhật ký', icon: ICON.list }
+      ] }
+    ];
+    const groups = NAV.map((g) => ({
+      name: g.name,
+      items: g.items.map((it) => {
+        const on = this.state.nav === it.id;
+        return {
+          label: it.label, icon: it.icon,
+          current: on ? 'page' : 'false',
+          bg: on ? T.navOn : 'transparent', fg: on ? T.text : T.text2, weight: on ? '700' : '500',
+          hasBadge: !!it.badge, badge: String(it.badge || ''),
+          badgeBg: it.tone === 'bad' ? A.bad : A.warn, badgeFg: it.tone === 'bad' ? A.badFg : A.warnFg,
+          pick: () => this.setState({ nav: it.id })
+        };
+      })
+    }));
+
+    const mk = (label, count, sub, btn, tone) => {
+      const zero = count === 0;
+      const dot = zero ? T.border2 : (tone === 'bad' ? A.bad : tone === 'warn' ? A.warn : T.river);
+      const primary = !zero && tone !== 'neutral';
+      return {
+        label: label, count: String(count), sub: sub, btn: btn, dot: dot,
+        numColor: zero ? T.text3 : T.text,
+        border: (!zero && tone === 'bad') ? A.bad : T.border,
+        btnBg: primary ? T.btnBg : 'transparent', btnFg: primary ? T.btnFg : T.text,
+        btnBorder: primary ? '0' : '1px solid ' + T.border2
+      };
+    };
+    const actions = [
+      mk('SOS chờ tiếp nhận', 3, 'Lâu nhất 12 phút', 'Điều phối', 'warn'),
+      mk('SOS quá 15 phút', 1, 'Đã mở cho đội tự nhận', 'Xem ngay', 'bad'),
+      mk('Điểm ngập chờ duyệt', 2, 'Mới nhất 5 phút trước', 'Duyệt', 'warn'),
+      mk('Cảnh báo đang hiệu lực', 0, 'Không có', 'Phát khẩn cấp', 'neutral')
+    ];
+
+    const fmt = (n) => n.toFixed(2).replace('.', ',');
+    const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n)) + ' m';
+    const DAMS = [
+      { name: 'A Vương', level: 379.85, mndbt: 380, spill: false },
+      { name: 'Sông Bung 4', level: 222.45, mndbt: 222.5, spill: false },
+      { name: 'Đăk Mi 4', level: 257.80, mndbt: 258, spill: true },
+      { name: 'Sông Tranh 2', level: 174.92, mndbt: 175, spill: true }
+    ];
+    const dams = DAMS.map((d) => ({ name: d.name, level: fmt(d.level), delta: signed(d.level - d.mndbt) + ' so với MNDBT', spilling: d.spill, color: A.ok, alertText: 'Bình thường' }));
+
+    const okI = 'M5 12l5 5 9-10', warnI = 'M12 7v6M12 17v.5';
+    const health = [
+      { name: 'Dữ liệu hồ chứa', status: '06:00', ok: true },
+      { name: 'Dự báo, cảnh báo', status: '06:05', ok: true },
+      { name: 'Thời tiết phường/xã', status: '06:06', ok: true },
+      { name: 'Việc định kỳ', status: 'Quá hạn', ok: false }
+    ].map((x) => ({ name: x.name, status: x.status, icon: x.ok ? okI : warnI,
+      bg: x.ok ? A.ok : A.warn, fg: x.ok ? A.okFg : A.warnFg, statusColor: x.ok ? T.text3 : (isLight ? '#8A5A00' : A.warn) }));
+
+    const feed = [
+      { time: '05:58', text: 'SOS mới · Xã Đại Lộc', dot: A.warn },
+      { time: '05:41', text: 'Đội Hội An nhận một SOS', dot: T.river },
+      { time: '05:30', text: 'Điểm ngập chờ duyệt · Phường Hội An Tây', dot: A.warn },
+      { time: '05:12', text: 'Sông Tranh 2 về Bình thường', dot: A.ok },
+      { time: '04:50', text: 'Một SOS đã cứu xong', dot: A.ok }
+    ];
+
+    return {
+      T: T, groups: groups, actions: actions, dams: dams, health: health, feed: feed,
+      refreshLabel: this.state.refreshed ? 'Đã cập nhật' : 'Cập nhật ngay',
+      refresh: () => this.setState({ refreshed: true }),
+      themeIcon: isLight ? 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z' : 'M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2',
+      toggleTheme: () => this.setState({ theme: isLight ? 'dark' : 'light' })
+    };
+  }
+}
+</script>
+</body>
+</html>

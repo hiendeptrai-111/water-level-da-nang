@@ -8,8 +8,9 @@ import { dateTime, toLocalInput } from '../utils/format'
  */
 export default function SimulationBar() {
   const info = useSimulationInfo()
-  const { simulation, at, setMode } = useViewMode()
+  const { simulation, at, setMode, demo } = useViewMode()
 
+  if (demo) return null                      // demo mode: the site-wide DemoBanner has the time slider
   if (!simulation && !info?.available) return null
   const min = toLocalInput(info?.from)
   const max = toLocalInput(info?.to)

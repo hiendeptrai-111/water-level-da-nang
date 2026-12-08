@@ -7,7 +7,15 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from django.shortcuts import get_object_or_404
+from rest_framework import serializers, status
+
 from accounts.permissions import IsAdminRole
+from core.models import AuditLog
+from core.services import audit
+
+from . import emergency
+from .models import AlertTemplate
 from reservoirs.models import AlertLevel, Forecast
 from reservoirs.services import forecast_table
 from reservoirs.views import local, parse_time, view_mode
@@ -148,3 +156,146 @@ class AdminAlertViewSet(viewsets.ReadOnlyModelViewSet):
              "sent": n.sent, "created_at": n.created_at, "seen_at": n.seen_at}
             for n in alert.notifications.select_related("recipient").order_by("created_at")]
         return Response(data)
+
+
+# ---------------------------------------------------------------- emergency alerts (CN11)
+class EmergencyInput(serializers.Serializer):
+    reservoirs = serializers.ListField(child=serializers.CharField(max_length=4), allow_empty=True)
+    wards = serializers.ListField(child=serializers.IntegerField(), allow_empty=True)
+    content = serializers.CharField(max_length=emergency.MAX_CONTENT, allow_blank=True, trim_whitespace=False)
+    valid_until = serializers.DateTimeField()
+
+
+def emergency_error(e):
+    return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class EmergencySuggestView(APIView):
+    """GET /api/admin/emergency/suggest/?reservoirs=av,st: communes, "hạ du gần" first."""
+    permission_classes = [IsAdminRole]
+
+    def get(self, request):
+        codes = [c for c in request.query_params.get("reservoirs", "").split(",") if c]
+        return Response({"wards": emergency.suggest_wards(codes)})
+
+
+class EmergencyPreviewView(APIView):
+    """POST: confirmation screen data (expected recipients + preview), nothing is sent."""
+    permission_classes = [IsAdminRole]
+
+    def post(self, request):
+        s = EmergencyInput(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        try:
+            data = emergency.preview(d["reservoirs"], d["wards"], d["content"], d["valid_until"])
+        except emergency.EmergencyError as e:
+            return emergency_error(e)
+        return Response(local(data))
+
+
+class EmergencyListView(APIView):
+    """GET: emergency alerts (in force first); POST: issue one."""
+    permission_classes = [IsAdminRole]
+
+    def get(self, request):
+        qs = (Alert.objects.filter(level=AlertLevel.EMERGENCY).prefetch_related("reservoirs", "wards")
+              .select_related("issued_by").annotate(
+                  notification_count=Count("notifications", filter=Q(notifications__channel="web")),
+                  seen_count=Count("notifications", filter=Q(notifications__channel="web",
+                                                             notifications__seen_at__isnull=False)))
+              .order_by("-starts_at")[:50])
+        data = AdminAlertSerializer(qs, many=True).data
+        for row, alert in zip(data, qs):
+            row["active"] = alert.ended_at is None and alert.valid_until > timezone.now()
+            row["email_sent"] = alert.notifications.filter(channel="email", sent=True).count()
+            row["email_pending"] = alert.notifications.filter(channel="email", sent=False).count()
+        return Response(local(data))
+
+    def post(self, request):
+        s = EmergencyInput(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        try:
+            alert, counts = emergency.issue(request.user, d["reservoirs"], d["wards"], d["content"],
+                                            d["valid_until"], request=request)
+        except emergency.EmergencyError as e:
+            return emergency_error(e)
+        return Response(local({**AdminAlertSerializer(alert).data, "recipients": counts}),
+                        status=status.HTTP_201_CREATED)
+
+
+class EmergencyDetailView(APIView):
+    """PATCH {content, valid_until}; POST .../end/ ends it early."""
+    permission_classes = [IsAdminRole]
+
+    def patch(self, request, pk):
+        alert = get_object_or_404(Alert, pk=pk, level=AlertLevel.EMERGENCY)
+        content = request.data.get("content")
+        until = request.data.get("valid_until")
+        until = serializers.DateTimeField().to_internal_value(until) if until else None
+        try:
+            alert = emergency.update(request.user, alert, content, until, request=request)
+        except emergency.EmergencyError as e:
+            return emergency_error(e)
+        return Response(local(AdminAlertSerializer(alert).data))
+
+
+class EmergencyEndView(APIView):
+    permission_classes = [IsAdminRole]
+
+    def post(self, request, pk):
+        alert = get_object_or_404(Alert, pk=pk, level=AlertLevel.EMERGENCY)
+        try:
+            alert = emergency.end(request.user, alert, request=request)
+        except emergency.EmergencyError as e:
+            return emergency_error(e)
+        return Response(local(AdminAlertSerializer(alert).data))
+
+
+class AlertTemplateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AlertTemplate
+        fields = ["id", "name", "content", "display_order", "updated_at"]
+        read_only_fields = ["id", "updated_at"]
+        extra_kwargs = {"content": {"max_length": emergency.MAX_CONTENT}}
+
+
+class AlertTemplateViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.UpdateModelMixin,
+                           mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    """Emergency text templates, edited by admins (every change logged)."""
+    permission_classes = [IsAdminRole]
+    serializer_class = AlertTemplateSerializer
+    queryset = AlertTemplate.objects.all()
+    pagination_class = None
+
+    def _log(self, obj, what):
+        audit(AuditLog.Action.TEMPLATE_CHANGED, actor=self.request.user, target=obj, request=self.request,
+              details={"action": what, "name": obj.name})
+
+    def perform_create(self, serializer):
+        self._log(serializer.save(), "created")
+
+    def perform_update(self, serializer):
+        self._log(serializer.save(), "changed")
+
+    def perform_destroy(self, instance):
+        self._log(instance, "deleted")
+        instance.delete()
+
+
+class EmergencyBannerView(APIView):
+    """GET /api/alerts/banner/: emergency alerts in force for the red banner on every page;
+    a logged-in resident's commune comes first (in_my_ward).
+    Emergency alerts are issued by hand, in real time: in demo mode the banner shows the ones
+    issued during the demo (is_simulation) in force now, whatever hour the time slider shows."""
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        simulation, _ = view_mode(request)
+        qs = active_at(Alert.objects.filter(level=AlertLevel.EMERGENCY, is_simulation=simulation), timezone.now())
+        alerts = list(qs.prefetch_related("reservoirs", "wards"))
+        ward_id = getattr(request.user, "ward_id", None) if request.user.is_authenticated else None
+        data = PublicAlertSerializer(alerts, many=True, context={"ward_id": ward_id}).data
+        data = sorted(data, key=lambda a: not a["in_my_ward"])
+        return Response(local({"alerts": data}))

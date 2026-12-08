@@ -27,14 +27,10 @@ const MENUS = {
     { to: '/alerts', label: 'Cảnh báo' },
     { to: '/weather', label: 'Thời tiết' },
   ],
-  admin: [
-    { to: '/admin', label: 'Bảng điều khiển', end: true },
-    { to: '/admin/sos', label: 'Điều phối SOS' },
-    { to: '/admin/flood-points', label: 'Điểm ngập' },
-    { to: '/admin/alerts', label: 'Lịch sử cảnh báo' },
-    { to: '/admin/thresholds', label: 'Ngưỡng' },
-    { to: '/admin/users', label: 'Người dùng' },
+  admin: [                                         // admin pages have their own side menu
+    { to: '/admin', label: 'Quản trị', end: true },
     { to: '/', label: 'Trang chủ', end: true },
+    { to: '/alerts', label: 'Cảnh báo' },
     { to: '/weather', label: 'Thời tiết' },
   ],
 }

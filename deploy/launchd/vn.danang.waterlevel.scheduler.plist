@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  MẪU – không tự cài. Chạy run_scheduler liên tục trên macOS bằng launchd (xem README, mục 4d).
+  1. Thay /DUONG/DAN/TOI/water-level-da-nang bằng đường dẫn thật của dự án (3 chỗ).
+  2. cp deploy/launchd/vn.danang.waterlevel.scheduler.plist ~/Library/LaunchAgents/
+  3. launchctl load -w ~/Library/LaunchAgents/vn.danang.waterlevel.scheduler.plist
+  Dừng: launchctl unload -w ~/Library/LaunchAgents/vn.danang.waterlevel.scheduler.plist
+  Biến môi trường (mật khẩu DB, SMTP…) đọc từ backend/.env như khi chạy tay, không ghi vào đây.
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>vn.danang.waterlevel.scheduler</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/DUONG/DAN/TOI/water-level-da-nang/backend/.venv/bin/python</string>
+    <string>manage.py</string>
+    <string>run_scheduler</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/DUONG/DAN/TOI/water-level-da-nang/backend</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <!-- restart it if it stops (crash, sleep/wake), at most every 30 s -->
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>StandardOutPath</key>
+  <string>/tmp/water-level-scheduler.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/water-level-scheduler.log</string>
+</dict>
+</plist>

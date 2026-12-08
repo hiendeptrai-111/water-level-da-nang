@@ -23,3 +23,16 @@ class IsRescueTeam(HasRole):
 
 class IsCitizen(HasRole):
     roles = (User.Role.CITIZEN,)
+
+
+class ApiDocsPermission(BasePermission):
+    """API docs: open while developing (DEBUG), admins only on a real server (JWT, or the
+    session of the Django admin site: the docs views also accept SessionAuthentication)."""
+    message = "Tài liệu API chỉ dành cho admin."
+
+    def has_permission(self, request, view):
+        from django.conf import settings
+        if settings.DEBUG:
+            return True
+        user = request.user
+        return bool(user and user.is_authenticated and user.is_active and user.role == User.Role.ADMIN)

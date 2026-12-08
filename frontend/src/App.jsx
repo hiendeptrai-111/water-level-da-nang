@@ -2,11 +2,13 @@ import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { GuestOnlyRoute, ProtectedRoute } from './auth/ProtectedRoute'
 import { ROLES } from './auth/roles'
+import AdminLayout from './admin/AdminLayout'
 import Layout from './components/Layout'
 import Spinner from './components/Spinner'
 import AccountPage from './pages/AccountPage'
 import AdminAlertsPage from './pages/AdminAlertsPage'
 import AdminDashboardPage from './pages/AdminDashboardPage'
+import AdminEmergencyPage from './pages/AdminEmergencyPage'
 import AdminThresholdsPage from './pages/AdminThresholdsPage'
 import AlertsPage from './pages/AlertsPage'
 import AdminUsersPage from './pages/AdminUsersPage'
@@ -29,6 +31,9 @@ const RescueTasksPage = lazy(() => import('./pages/RescueTasksPage'))
 const FloodReportPage = lazy(() => import('./pages/FloodPages').then((m) => ({ default: m.FloodReportPage })))
 const FloodMapPage = lazy(() => import('./pages/FloodPages').then((m) => ({ default: m.FloodMapPage })))
 const AdminFloodPage = lazy(() => import('./pages/FloodPages').then((m) => ({ default: m.AdminFloodPage })))
+const AdminStatsPage = lazy(() => import('./pages/AdminStatsPage'))
+const AdminJobsPage = lazy(() => import('./pages/AdminJobsPage'))
+const AdminLogPage = lazy(() => import('./pages/AdminLogPage'))
 const lazyEl = (C) => <Suspense fallback={<Spinner />}><C /></Suspense>
 
 export default function App() {
@@ -59,16 +64,22 @@ export default function App() {
         <Route element={<ProtectedRoute roles={[ROLES.RESCUE_TEAM]} />}>
           <Route path="rescue/tasks" element={lazyEl(RescueTasksPage)} />
         </Route>
-        <Route element={<ProtectedRoute roles={[ROLES.ADMIN]} />}>
-          <Route path="admin" element={<AdminDashboardPage />} />
-          <Route path="admin/users" element={<AdminUsersPage />} />
-          <Route path="admin/thresholds" element={<AdminThresholdsPage />} />
-          <Route path="admin/alerts" element={<AdminAlertsPage />} />
-          <Route path="admin/sos" element={lazyEl(DispatchPage)} />
-          <Route path="admin/flood-points" element={lazyEl(AdminFloodPage)} />
-        </Route>
-
         <Route path="*" element={<NotFoundPage />} />
+      </Route>
+      {/* admin pages: own frame (side menu, slim top bar), without the public navbar */}
+      <Route element={<ProtectedRoute roles={[ROLES.ADMIN]} framed />}>
+        <Route element={<AdminLayout />}>
+          <Route path="admin" element={<AdminDashboardPage />} />
+          <Route path="admin/sos" element={lazyEl(DispatchPage)} />
+          <Route path="admin/alerts" element={<AdminAlertsPage />} />
+          <Route path="admin/emergency" element={<AdminEmergencyPage />} />
+          <Route path="admin/flood-points" element={lazyEl(AdminFloodPage)} />
+          <Route path="admin/thresholds" element={<AdminThresholdsPage />} />
+          <Route path="admin/stats" element={lazyEl(AdminStatsPage)} />
+          <Route path="admin/users" element={<AdminUsersPage />} />
+          <Route path="admin/jobs" element={lazyEl(AdminJobsPage)} />
+          <Route path="admin/logs" element={lazyEl(AdminLogPage)} />
+        </Route>
       </Route>
     </Routes>
   )

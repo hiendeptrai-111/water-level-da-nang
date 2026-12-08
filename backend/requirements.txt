@@ -15,3 +15,9 @@ osmnx==2.1.1
 networkx==3.7
 geopandas==1.1.4
 shapely==2.1.2
+# Phase 5: Excel export, API docs, deployment
+openpyxl==3.1.5
+drf-spectacular==0.28.0
+dj-database-url==2.3.0
+whitenoise==6.9.0
+gunicorn==23.0.0

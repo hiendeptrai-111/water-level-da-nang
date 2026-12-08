@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "django.contrib.postgres",
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
+    "drf_spectacular",
     "corsheaders",
     "catalog",
     "accounts",
@@ -49,6 +50,7 @@ INSTALLED_APPS = [
     "alerts",
     "weather",
     "rescue",
+    "reports",
 ]
 
 MIDDLEWARE = [
@@ -83,16 +85,25 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # PostgreSQL only (no SQLite). Connection details come from .env.
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": env("DB_NAME", "water_level"),
-        "USER": env("DB_USER", "water"),
-        "PASSWORD": env("DB_PASSWORD", ""),
-        "HOST": env("DB_HOST", "localhost"),
-        "PORT": env("DB_PORT", "5432"),
+# DATABASE_URL (e.g. Supabase: postgresql://user:pass@host:5432/postgres?sslmode=require) wins
+# over the DB_* variables. DB_SSL_REQUIRE=true forces sslmode=require.
+if env("DATABASE_URL"):
+    import dj_database_url
+    DATABASES = {"default": dj_database_url.parse(
+        env("DATABASE_URL"), conn_max_age=int(env("DB_CONN_MAX_AGE", "60")), conn_health_checks=True,
+        ssl_require=env_bool("DB_SSL_REQUIRE", False))}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": env("DB_NAME", "water_level"),
+            "USER": env("DB_USER", "water"),
+            "PASSWORD": env("DB_PASSWORD", ""),
+            "HOST": env("DB_HOST", "localhost"),
+            "PORT": env("DB_PORT", "5432"),
+            **({"OPTIONS": {"sslmode": "require"}} if env_bool("DB_SSL_REQUIRE", False) else {}),
+        }
     }
-}
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -110,10 +121,18 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+if not DEBUG:     # serve collected static files (Django admin, API docs) without a separate server
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage" if DEBUG
+                    else "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ---------------------------------------------------------------- DRF / JWT
 REST_FRAMEWORK = {
+    "DEFAULT_SCHEMA_CLASS": "core.openapi.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.JWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_THROTTLE_RATES": {
@@ -137,6 +156,22 @@ SIMPLE_JWT = {
 }
 
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", ",".join(CORS_ALLOWED_ORIGINS))
+
+# API documentation (drf-spectacular): /api/docs/ open when DEBUG, admin only otherwise.
+SPECTACULAR_SETTINGS = {
+    "TITLE": "API Hệ thống cảnh báo lũ và cứu hộ khẩn cấp Đà Nẵng",
+    "DESCRIPTION": "Tài liệu API sinh tự động từ mã nguồn (drf-spectacular). Xác thực: JWT Bearer "
+                   "(POST /api/auth/login/).",
+    "VERSION": "5.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+}
+
+# Django admin site: mounted at DJANGO_ADMIN_PATH; when DEBUG=false only if DJANGO_ADMIN_ENABLED=true
+# (keep it off on a public server, or put it behind a non-obvious path / VPN).
+DJANGO_ADMIN_PATH = env("DJANGO_ADMIN_PATH", "django-admin/").strip("/") + "/"
+DJANGO_ADMIN_ENABLED = env_bool("DJANGO_ADMIN_ENABLED", DEBUG)
 
 # ---------------------------------------------------------------- Email
 # Development: console backend (emails are printed in the terminal).
@@ -147,6 +182,7 @@ EMAIL_PORT = int(env("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_TIMEOUT = int(env("EMAIL_TIMEOUT", "20"))      # seconds; a stuck SMTP server must not hang the queue
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "Canh bao lu Da Nang <no-reply@localhost>")
 
 # Used to build links in emails (verify email, reset password).
@@ -170,3 +206,15 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
+    SECURE_HSTS_SECONDS = int(env("SECURE_HSTS_SECONDS", "3600"))
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
+
+# Errors go to the console (gunicorn / systemd journal); never shown to visitors when DEBUG=false.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": env("LOG_LEVEL", "INFO" if not DEBUG else "WARNING")},
+}

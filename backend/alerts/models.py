@@ -105,6 +105,10 @@ class Notification(models.Model):
     content = models.TextField("nội dung")
     is_reminder = models.BooleanField("nhắc lại", default=False)
     sent = models.BooleanField("đã gửi", default=False)
+    # e-mail queue (emergency alerts are sent in batches, failures retried)
+    attempts = models.PositiveSmallIntegerField("số lần thử gửi", default=0)
+    last_error = models.CharField("lỗi gần nhất", max_length=300, blank=True)
+    next_attempt_at = models.DateTimeField("thử lại lúc", null=True, blank=True)
     created_at = models.DateTimeField("tạo lúc", auto_now_add=True, db_index=True)
     seen_at = models.DateTimeField("đã xem lúc", null=True, blank=True)
 
@@ -116,3 +120,19 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"{self.recipient} – {self.get_channel_display()} – {self.alert_id}"
+
+
+class AlertTemplate(models.Model):
+    """Ready-made emergency texts (CN11) with short action advice; admins edit them."""
+    name = models.CharField("tên mẫu", max_length=100, unique=True)
+    content = models.TextField("nội dung", max_length=1000)
+    display_order = models.PositiveSmallIntegerField("thứ tự", default=0)
+    updated_at = models.DateTimeField("cập nhật lúc", auto_now=True)
+
+    class Meta:
+        verbose_name = "mẫu cảnh báo khẩn cấp"
+        verbose_name_plural = "mẫu cảnh báo khẩn cấp"
+        ordering = ["display_order", "name"]
+
+    def __str__(self):
+        return self.name

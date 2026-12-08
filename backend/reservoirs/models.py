@@ -273,10 +273,17 @@ class UpdateRun(models.Model):
         FORECAST = "forecast", "Dự báo"
         ALERTS = "alerts", "Cảnh báo và thông báo"
         WEATHER = "weather", "Thời tiết phường/xã (Open-Meteo)"
+        # scheduled jobs (run_scheduler): one row per run of the job
+        JOB_UPDATE_FORECASTS = "job_update_forecasts", "Việc định kỳ: cập nhật dự báo (mỗi giờ)"
+        JOB_CHECK_SOS_CLAIMS = "job_check_sos_claims", "Việc định kỳ: SOS chờ nhận (mỗi phút)"
+        JOB_EXPIRE_FLOODS = "job_expire_floods", "Việc định kỳ: điểm ngập hết hạn (mỗi phút)"
+        JOB_EMAIL_QUEUE = "job_email_queue", "Việc định kỳ: gửi hàng đợi email (mỗi phút)"
+        JOB_AUTOCLOSE_SOS = "job_autoclose_sos", "Việc định kỳ: tự đóng SOS Đã cứu (mỗi ngày)"
+        JOB_ANONYMIZE_SOS = "job_anonymize_sos", "Việc định kỳ: ẩn danh hoá SOS (mỗi ngày)"
 
     run_id = models.UUIDField("lần chạy", db_index=True)
     kind = models.CharField("loại", max_length=10, choices=Kind.choices, default=Kind.LIVE)
-    step = models.CharField("bước", max_length=20, choices=Step.choices)
+    step = models.CharField("bước", max_length=24, choices=Step.choices)
     reservoir = models.ForeignKey(Reservoir, verbose_name="hồ", on_delete=models.CASCADE,
                                   null=True, blank=True, related_name="+")
     started_at = models.DateTimeField("bắt đầu")

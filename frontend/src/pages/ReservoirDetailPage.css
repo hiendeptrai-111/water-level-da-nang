@@ -1,0 +1,84 @@
+/* Reservoir page: header, cross-section beside forecast and thresholds, one chart at a time.
+ * Colours and fonts only from the design tokens in index.css (light and dark themes). */
+
+.rd { display: flex; flex-direction: column; gap: 16px; }
+.rd > .alert { margin: 0; }
+.rd-back { align-self: flex-start; font-size: 14px; font-weight: 600; text-decoration: none; }
+.rd-back:hover { text-decoration: underline; }
+
+/* ---------------------------------------------------------------- header */
+.rd-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 20px 22px; }
+.rd-head__main { min-width: 0; flex: 1 1 420px; }
+.rd-head__river { font-size: 14px; color: var(--t-text2); }
+.rd-head__title { margin: 2px 0 6px; font-size: 30px; line-height: 1.15; overflow-wrap: break-word; }
+.rd-head__plain { margin: 0; max-width: 62ch; color: var(--t-text2); }
+.rd-head__side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.rd-head__side .chip { font-size: 13px; }
+
+/* ---------------------------------------------------------------- cross-section + side cards */
+.rd-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.rd-grid__main, .rd-grid__side { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+@media (min-width: 1100px) {
+  .rd-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+}
+.xs--compact { gap: 14px; }
+
+.rd-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.rd-card h2 { margin: 0; font-size: 18px; }
+.rd-card__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.rd-card__meta { font-size: 13px; color: var(--t-text2); }
+.rd-card__sub { margin: 6px 0 0; font-size: 15px; }
+.rd-card__src { margin: 0; font-size: 13px; color: var(--t-text2); }
+.rd-empty { margin: 0; font-size: 14px; color: var(--t-text2); }
+.rd-note { margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--t-border); font-size: 13px; line-height: 1.5; color: var(--t-text2); }
+
+/* forecast rows */
+.rd-fc { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rd-fc__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "when value level" "why why why" "cmp cmp cmp";
+  align-items: center; gap: 2px 12px; padding: 12px 0; border-top: 1px solid var(--t-border); }
+.rd-fc__row:first-child { border-top: 0; padding-top: 0; }
+.rd-fc__when { grid-area: when; display: flex; flex-direction: column; min-width: 0; }
+.rd-fc__when span { font-size: 12px; color: var(--t-text2); }
+.rd-fc__value { grid-area: value; display: flex; flex-direction: column; align-items: flex-end; font-size: 17px; font-weight: 600; }
+.rd-fc__delta { font-size: 12px; font-weight: 400; color: var(--t-text2); }
+.rd-fc__only { font-size: 13px; font-weight: 400; color: var(--t-text2); }
+.rd-fc__level { grid-area: level; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.rd-fc__level .tag { margin-left: 0; }
+.rd-fc__why { grid-area: why; margin-top: 4px; font-size: 13px; color: var(--t-text2); }
+.rd-fc__cmp { grid-area: cmp; }
+
+/* disclosure for secondary detail */
+.rd-more { font-size: 13px; color: var(--t-text2); }
+.rd-more summary { cursor: pointer; width: fit-content; padding: 2px 0; font-weight: 600; color: var(--c-link); }
+.rd-more summary:hover { color: var(--c-link-hover); }
+.rd-more summary:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; border-radius: 4px; }
+.rd-more[open] summary { margin-bottom: 6px; }
+.rd-more p { margin: 0; }
+
+/* key–value rows (thresholds, directives) */
+.rd-kv { margin: 0; display: flex; flex-direction: column; }
+.rd-kv > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-top: 1px solid var(--t-border); }
+.rd-kv > div:first-child { border-top: 0; padding-top: 0; }
+.rd-kv dt { min-width: 0; font-size: 14px; color: var(--t-text2); }
+.rd-kv dd { margin: 0; flex: none; font-weight: 600; }
+.rd-kv__extra { display: block; font-size: 12px; color: var(--t-text3); }
+
+/* ---------------------------------------------------------------- history */
+.rd-history { gap: 14px; }
+.rd-history__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; }
+.rd-tabs { align-self: flex-start; }
+.rd-history .recharts-cartesian-axis-tick-value { font-size: 12px; }
+.rd-chart-title { margin: 0; font-size: 14px; font-weight: 600; color: var(--t-text2); }
+.rd-refs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--t-text2); }
+.rd-refs li { display: inline-flex; align-items: center; gap: 8px; }
+.rd-refs__key { width: 22px; border-top: 2px dashed; flex: none; }
+.rd-refs__key--solid { border-top-style: solid; }
+
+@media (max-width: 560px) {
+  .rd-head { padding: 16px; }
+  .rd-head__title { font-size: 24px; }
+  .rd-head__side { flex-direction: row; align-items: center; flex-wrap: wrap; }
+  .rd-card { padding: 16px; }
+  .rd-tabs { align-self: stretch; }
+  .rd-tabs .seg__btn { flex: 1; justify-content: center; }
+}

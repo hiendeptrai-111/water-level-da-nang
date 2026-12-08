@@ -1,16 +1,24 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 import { homePathFor } from './roles'
+import Navbar from '../components/Navbar'
 import Spinner from '../components/Spinner'
 import ForbiddenPage from '../pages/ForbiddenPage'
 
-/** Requires login; with `roles`, only those roles may enter (others see 403). */
-export function ProtectedRoute({ roles }) {
+/** The public frame, for a route that is not inside <Layout> (the admin pages). */
+function Framed({ children }) {
+  return <div className="app"><Navbar /><main id="main" className="main">{children}</main></div>
+}
+
+/** Requires login; with `roles`, only those roles may enter (others see 403).
+ * `framed`: the route has its own layout, so the spinner and the 403 page get the public frame. */
+export function ProtectedRoute({ roles, framed = false }) {
   const { user, loading } = useAuth()
   const location = useLocation()
-  if (loading) return <Spinner />
+  const wrap = (el) => (framed ? <Framed>{el}</Framed> : el)
+  if (loading) return wrap(<Spinner />)
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
-  if (roles && !roles.includes(user.role)) return <ForbiddenPage />
+  if (roles && !roles.includes(user.role)) return wrap(<ForbiddenPage />)
   return <Outlet />
 }
 

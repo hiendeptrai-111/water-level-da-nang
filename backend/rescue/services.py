@@ -90,18 +90,21 @@ def refresh_priority(sos, now=None, save=True):
 
 
 # ---------------------------------------------------------------- status changes
-def record(sos, to_status, actor=None, note="", from_status=None):
-    """actor: a user, or a short text such as "người gửi" for anonymous senders."""
+SYSTEM = "hệ thống"
+
+
+def record(sos, to_status, actor=None, note="", from_status=None, event=""):
+    """actor: a user, or a short text such as "người gửi" / SYSTEM."""
     user = actor if getattr(actor, "is_authenticated", False) else None
     label = str(actor) if user else (actor if isinstance(actor, str) else "")
     SOSHistory.objects.create(
         sos=sos, from_status=sos.status if from_status is None else from_status, to_status=to_status,
-        actor=user, actor_label=label[:255], note=note[:300])
+        actor=user, actor_label=label[:255], note=note[:300], event=event)
 
 
-def change_status(sos, to_status, actor=None, note=""):
+def change_status(sos, to_status, actor=None, note="", event=""):
     """The only way a status changes: always one SOSHistory row."""
-    record(sos, to_status, actor, note)
+    record(sos, to_status, actor, note, event=event)
     sos.status = to_status
     if to_status in SOS.FINISHED and sos.finished_at is None:
         sos.finished_at = timezone.now()
@@ -124,13 +127,18 @@ def open_sos_for(user=None, phone=""):
 def submit(*, user, phone, latitude, longitude, accuracy_m=None, location_source="gps", device_id="",
            ip=None, extra=None):
     """CN15: create an SOS, or update the one still open for this account / phone number.
-    Never depends on routing (works even when the road graph is missing)."""
+    Never depends on routing (works even when the road graph is missing). In demo mode the
+    SOS is marked is_demo, so it never mixes with real statistics."""
+    from core.models import SiteState
+    if SiteState.get().demo_mode:
+        extra = {**(extra or {}), "is_demo": True}
     existing = open_sos_for(user, phone)
     if existing:
         sos, created = existing, False
         sos.latitude, sos.longitude = latitude, longitude
         sos.accuracy_m, sos.location_source = accuracy_m, location_source
-        record(sos, sos.status, user if user and user.is_authenticated else "", "Gửi lại: cập nhật vị trí")
+        record(sos, sos.status, user if user and user.is_authenticated else "", "Gửi lại: cập nhật vị trí",
+               event="resent")
     else:
         created = True
         sos = SOS(sender=user if user and user.is_authenticated else None, phone=phone,
@@ -143,7 +151,7 @@ def submit(*, user, phone, latitude, longitude, accuracy_m=None, location_source
     sos.save()
     if created:
         record(sos, SOS.Status.NEW, user if user and user.is_authenticated else "người gửi", "Gửi SOS",
-               from_status="")
+               from_status="", event="sent")
     refresh_priority(sos)
     return sos, created
 
@@ -299,7 +307,7 @@ def team_update(sos_id, team, actor, action, note=""):
     if action == "arrived":
         sos.arrived_at = timezone.now()
         sos.save(update_fields=["arrived_at"])
-        record(sos, sos.status, actor, "Đội đã đến nơi")
+        record(sos, sos.status, actor, "Đội đã đến nơi", event="arrived")
         return sos
     if action == "return":
         if not note.strip():
@@ -307,7 +315,7 @@ def team_update(sos_id, team, actor, action, note=""):
         sos.team = None
         sos.eta_seconds, sos.route, sos.route_mode = None, [], ""
         sos.claim_notified_at = None
-        change_status(sos, SOS.Status.RECEIVED, actor, f"Trả lại nhiệm vụ: {note}")
+        change_status(sos, SOS.Status.RECEIVED, actor, f"Trả lại nhiệm vụ: {note}", event="returned")
     elif action in ("rescued", "unreachable"):
         change_status(sos, action, actor, note or dict(SOS.Status.choices)[action])
     else:
@@ -372,6 +380,8 @@ def suggest(sos, teams=None, limit=3):
 
 # ---------------------------------------------------------------- notifications
 def notify_team(team, sos, content, email=True):
+    from core.models import SiteState
+    email = email and not SiteState.get().demo_mode               # demo mode: never e-mail
     for user in User.objects.filter(rescue_team=team, is_active=True):
         Notification.objects.create(recipient=user, sos=sos, channel=Notification.Channel.WEB,
                                     content=content, sent=True)
@@ -404,14 +414,16 @@ def notify_claimable(now=None):
 
 # ---------------------------------------------------------------- flood points (CN20, CN21)
 def report_flood(user, latitude, longitude, level, photo=None):
-    """Resident -> pending; rescue team / admin -> approved at once."""
+    """Resident -> pending; rescue team / admin -> approved at once (demo mode: marked demo)."""
+    from core.models import SiteState
     now = timezone.now()
     trusted = user.role in (User.Role.RESCUE_TEAM, User.Role.ADMIN)
     point = FloodPoint.objects.create(
         latitude=latitude, longitude=longitude, level=level, reporter=user, photo=photo or "",
         status=FloodPoint.Status.APPROVED if trusted else FloodPoint.Status.PENDING,
         approved_by=user if trusted else None, approved_at=now if trusted else None,
-        expires_at=now + timedelta(hours=get_config("flood_point_ttl_hours")))
+        expires_at=now + timedelta(hours=get_config("flood_point_ttl_hours")),
+        is_demo=SiteState.get().demo_mode)
     return point
 
 
@@ -419,6 +431,29 @@ def expire_floods(now=None):
     now = now or timezone.now()
     return FloodPoint.objects.filter(status__in=[FloodPoint.Status.PENDING, FloodPoint.Status.APPROVED],
                                      expires_at__lte=now).update(status=FloodPoint.Status.EXPIRED)
+
+
+# ---------------------------------------------------------------- automatic close
+def autoclose_rescued(now=None):
+    """SOS 'Đã cứu' for longer than sos_rescued_autoclose_hours -> 'Đóng' by the system
+    (then anonymised like any closed SOS). 'Không liên lạc được' is never closed here."""
+    now = now or timezone.now()
+    limit = now - timedelta(hours=get_config("sos_rescued_autoclose_hours"))
+    closed = []
+    for sos in SOS.objects.filter(status=SOS.Status.RESCUED):
+        rescued_at = (sos.history.filter(to_status=SOS.Status.RESCUED).order_by("-time")
+                      .values_list("time", flat=True).first()) or sos.updated_at
+        if rescued_at > limit:
+            continue
+        with transaction.atomic():
+            locked = SOS.objects.select_for_update().get(pk=sos.pk)
+            if locked.status != SOS.Status.RESCUED:
+                continue
+            change_status(locked, SOS.Status.CLOSED, SYSTEM,
+                          f"Tự đóng: đã ở trạng thái Đã cứu quá {get_config('sos_rescued_autoclose_hours')} giờ",
+                          event="auto_closed")
+            closed.append(locked.code)
+    return closed
 
 
 # ---------------------------------------------------------------- anonymisation

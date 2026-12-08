@@ -45,5 +45,12 @@ DEFAULTS = {
     "sos_photo_max_kb": (2048, "KB", 50, "Dung lượng tối đa của ảnh đính kèm SOS và điểm ngập (sau khi trình duyệt nén)"),
     "team_location_max_age_minutes": (30, "phút", 1,
                                       "Vị trí đội cũ hơn số phút này thì tính đường từ căn cứ của đội"),
+    "sos_rescued_autoclose_hours": (48, "giờ", 1,
+                                    "SOS ở trạng thái Đã cứu quá số giờ này thì hệ thống tự chuyển sang Đóng"),
+    "email_batch_size": (30, "email/lần", 1, "Số email tối đa gửi trong mỗi lượt (mỗi phút một lượt)"),
+    "email_send_pause_ms": (500, "ms", 0, "Thời gian nghỉ giữa hai email trong một lượt (giới hạn tốc độ gửi)"),
+    "email_max_attempts": (5, "lần", 1, "Số lần thử gửi lại một email lỗi trước khi bỏ"),
+    "manual_update_cooldown_minutes": (5, "phút", 1,
+                                       "Nút \"Cập nhật ngay\": khoảng cách tối thiểu giữa hai lần bấm"),
     "claim_notify_teams": (3, "đội", 1, "Số đội rảnh gần nhất được báo khi SOS quá thời gian chờ chưa phân công"),
 }

@@ -1,4 +1,6 @@
 import { Outlet } from 'react-router-dom'
+import DemoBanner from './DemoBanner'
+import EmergencyBanner from './EmergencyBanner'
 import Navbar from './Navbar'
 
 export default function Layout() {
@@ -6,6 +8,8 @@ export default function Layout() {
     <div className="app">
       <a href="#main" className="skip-link">Bỏ qua đến nội dung</a>
       <Navbar />
+      <DemoBanner />
+      <EmergencyBanner />
       <main id="main" className="main">
         <Outlet />
       </main>

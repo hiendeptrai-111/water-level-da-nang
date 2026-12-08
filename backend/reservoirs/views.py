@@ -40,15 +40,22 @@ def parse_time(text, field, end_of_day=False):
 
 def view_mode(request):
     """(simulation, at). Live data by default; ?simulation=1[&at=...] shows replay results as
-    they were at `at` (default: the last simulated hour)."""
-    if request.query_params.get("simulation") not in ("1", "true"):
+    they were at `at` (default: the last simulated hour). In demo mode (SiteState) every
+    request gets the replayed data, at `at` or at the demo time chosen by the admin."""
+    from core.models import SiteState
+    state = SiteState.get()
+    if request.query_params.get("simulation") not in ("1", "true") and not state.demo_mode:
         return False, None
     first, last = simulation_range()
     if last is None:
+        if state.demo_mode:
+            return False, None                 # nothing replayed yet: fall back to live data
         raise serializers.ValidationError(
             {"simulation": "Chưa có dữ liệu mô phỏng (chạy lệnh replay_forecasts)."})
     at = request.query_params.get("at")
-    return True, parse_time(at, "at") if at else last
+    if at:
+        return True, parse_time(at, "at")
+    return True, state.demo_at if state.demo_mode and state.demo_at else last
 
 
 def simulation_info():
@@ -220,6 +227,8 @@ class DataStatusView(PublicView):
         now = timezone.now()
         steps = []
         for step in UpdateRun.Step:
+            if step.value.startswith("job_"):        # periodic jobs: own table (/api/admin/jobs/)
+                continue
             qs = UpdateRun.objects.filter(kind=UpdateRun.Kind.LIVE, step=step)
             ok = qs.filter(success=True).first()
             err = qs.filter(success=False).select_related("reservoir").first()

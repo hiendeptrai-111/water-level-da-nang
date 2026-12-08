@@ -1,0 +1,5 @@
+# MẪU – không tự cài. Cách thay thế khi không dùng được launchd/systemd: cron gọi
+# "run_scheduler --once" mỗi phút; lệnh chỉ chạy những việc đã đến hạn (theo bảng UpdateRun),
+# nên gọi dày cũng không chạy trùng; khoá advisory của PostgreSQL chặn hai lượt cùng lúc.
+# Cài: crontab -e rồi dán dòng dưới (sửa đường dẫn).
+* * * * * cd /DUONG/DAN/TOI/water-level-da-nang/backend && .venv/bin/python manage.py run_scheduler --once >> /tmp/water-level-scheduler.log 2>&1

@@ -58,6 +58,12 @@ class AuditLog(models.Model):
         WARD_COORDS_CHANGED = "ward_coords_changed", "Sửa tọa độ phường/xã"
         RESERVOIR_WARD_CHANGED = "reservoir_ward_changed", "Sửa liên kết hồ – phường/xã"
         RESERVOIR_COORDS_CHANGED = "reservoir_coords_changed", "Sửa tọa độ đập"
+        EMERGENCY_ISSUED = "emergency_issued", "Phát cảnh báo khẩn cấp"
+        EMERGENCY_UPDATED = "emergency_updated", "Sửa cảnh báo khẩn cấp"
+        EMERGENCY_ENDED = "emergency_ended", "Kết thúc cảnh báo khẩn cấp"
+        TEMPLATE_CHANGED = "template_changed", "Sửa mẫu nội dung cảnh báo"
+        DEMO_MODE_CHANGED = "demo_mode_changed", "Bật/tắt chế độ trình diễn"
+        MANUAL_UPDATE = "manual_update", "Chạy cập nhật ngay"
 
     created_at = models.DateTimeField("thời điểm", auto_now_add=True, db_index=True)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="người thực hiện",
@@ -87,3 +93,24 @@ class AuditLog(models.Model):
 
     def delete(self, *args, **kwargs):
         raise PermissionError("Nhật ký hệ thống chỉ được thêm, không được xoá")
+
+
+class SiteState(models.Model):
+    """Site-wide switches (one row). demo_mode: the whole website shows the replayed data
+    (October 2025), no email is sent and what is created meanwhile is marked as demo."""
+    demo_mode = models.BooleanField("chế độ trình diễn", default=False)
+    demo_at = models.DateTimeField("thời điểm trình diễn mặc định", null=True, blank=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="người cập nhật",
+                                   on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    updated_at = models.DateTimeField("cập nhật lúc", auto_now=True)
+
+    class Meta:
+        verbose_name = "trạng thái hệ thống"
+        verbose_name_plural = "trạng thái hệ thống"
+
+    def __str__(self):
+        return "Chế độ trình diễn: " + ("BẬT" if self.demo_mode else "tắt")
+
+    @classmethod
+    def get(cls):
+        return cls.objects.get_or_create(pk=1)[0]

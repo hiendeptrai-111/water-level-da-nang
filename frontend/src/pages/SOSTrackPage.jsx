@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, parseError } from '../api/client'
-import { currentPosition, lastSos, minutesText, withRetry } from '../api/sos'
+import { GROUPS, PEOPLE, WATER, currentPosition, lastSos, minutesText, withRetry } from '../api/sos'
 import { useAuth } from '../auth/AuthContext'
 import Alert from '../components/Alert'
 import EmergencyCalls from '../components/EmergencyCalls'
 import SOSExtras from '../components/SOSExtras'
 import Spinner from '../components/Spinner'
 import { dateTime } from '../utils/format'
+import './SOSTrackPage.css'
+
+const label = (pairs, key) => Object.fromEntries(pairs)[key] || ''
 
 /** Status steps (spec Hình 2) with the time each was reached. */
 function Steps({ sos }) {
@@ -31,7 +34,8 @@ function Steps({ sos }) {
 
 function SOSCard({ sos, phone, onChange }) {
   const [msg, setMsg] = useState('')
-  const open = ['new', 'received', 'moving'].includes(sos.status)
+  // "unreachable" is still open: the sender can update the position, cancel, or send again
+  const open = ['new', 'received', 'moving', 'unreachable'].includes(sos.status)
 
   async function act(fn, done) {
     setMsg('Đang gửi…')
@@ -49,34 +53,54 @@ function SOSCard({ sos, phone, onChange }) {
     act(() => api.post(`/sos/${sos.code}/cancel/`, { ...(phone ? { phone } : {}), note: 'Người gửi huỷ: đã an toàn' }), 'Đã huỷ SOS')
   }
 
+  const extras = [label(PEOPLE, sos.people_count), sos.vulnerable_groups.map((g) => label(GROUPS, g)).join(', '),
+    label(WATER, sos.water_level)].filter(Boolean).join(' · ')
+
   return (
-    <article className="panel sos-card">
+    <article className="panel sos-card tr-card">
       <header className="sos-card__head">
         <div>
-          <div className="eyebrow">Mã SOS</div>
           <div className="sos-card__code mono">{sos.code}</div>
+          <p className="tr-meta">Gửi lúc {dateTime(sos.created_at)}{sos.ward_label ? ` · ${sos.ward_label}` : ''}</p>
         </div>
         <span className={`sos-status-pill sos-status-pill--${sos.status}`}>{sos.status_label}</span>
       </header>
-      <Steps sos={sos} />
+
       {sos.team ? (
-        <div className="sos-card__team">
-          <p><strong>Đội phụ trách:</strong> {sos.team.name}
-            {sos.team.phone_number && <> · <a href={`tel:${sos.team.phone_number}`}>{sos.team.phone_number}</a></>}</p>
-          {sos.eta_seconds && <p>Thời gian tiếp cận ước tính (lúc phân công): <strong>{minutesText(sos.eta_seconds)}</strong>
-            {sos.route_mode === 'boat' && ' (ca nô)'}</p>}
-          {sos.arrived_at && <p>Đội đã đến nơi lúc {dateTime(sos.arrived_at)}.</p>}
+        <div className="tr-team">
+          <div className="tr-team__main">
+            <span className="tr-team__label">Đội phụ trách</span>
+            <strong>{sos.team.name}</strong>
+            {sos.eta_seconds && <span>Tiếp cận ước tính (lúc phân công): <strong>{minutesText(sos.eta_seconds)}</strong>
+              {sos.route_mode === 'boat' && ' (ca nô)'}</span>}
+            {sos.arrived_at && <span>Đội đã đến nơi lúc {dateTime(sos.arrived_at)}.</span>}
+          </div>
+          {sos.team.phone_number && <a className="btn btn--primary btn--sm tr-team__call" href={`tel:${sos.team.phone_number}`}>Gọi {sos.team.phone_number}</a>}
         </div>
-      ) : open && <p className="muted">Chưa có đội được phân công. Giữ điện thoại bên mình.</p>}
-      <p className="small muted">Gửi lúc {dateTime(sos.created_at)}{sos.ward_label ? ` · ${sos.ward_label}` : ''}</p>
+      ) : open && <p className="tr-wait">Chưa có đội được phân công. Giữ điện thoại bên mình.</p>}
+      {sos.status === 'unreachable' && (
+        <p className="alert alert--warning" role="status">Đội cứu hộ chưa liên lạc được với bạn. Hãy bật chuông điện thoại,
+          cập nhật vị trí hoặc gửi lại SOS; nếu nguy cấp gọi ngay <a href="tel:112">112</a>.</p>
+      )}
+
+      <Steps sos={sos} />
+
       {open && (
-        <div className="row">
+        <div className="tr-actions">
           <button type="button" className="btn btn--secondary" onClick={updateLocation}>Cập nhật vị trí</button>
           <button type="button" className="btn btn--danger-ghost" onClick={cancel}>Tôi đã an toàn – huỷ SOS</button>
         </div>
       )}
       {msg && <p className="small" role="status">{msg}</p>}
-      {open && <SOSExtras sos={sos} phone={phone} onSaved={onChange} />}
+      {open && (
+        <details className="tr-extras">
+          <summary>
+            <span className="tr-extras__title">Bổ sung thông tin cho đội cứu hộ</span>
+            <span className="tr-extras__sum">{extras || 'Không bắt buộc'}</span>
+          </summary>
+          <SOSExtras sos={sos} phone={phone} onSaved={onChange} />
+        </details>
+      )}
     </article>
   )
 }
@@ -91,6 +115,7 @@ export default function SOSTrackPage() {
   const [items, setItems] = useState(null)
   const [error, setError] = useState('')
   const citizen = user?.role === 'citizen'
+  const [editing, setEditing] = useState(false)     // lookup form reopened after a result
 
   const load = useCallback(() => {
     let request = null
@@ -114,10 +139,16 @@ export default function SOSTrackPage() {
   const replace = (data) => setItems((list) => list.map((s) => (s.code === data.code ? data : s)))
 
   return (
-    <div className="page page--narrow">
+    <div className="page page--narrow tr">
       <h1>Theo dõi SOS</h1>
-      {!citizen && (
-        <form className="panel sos-lookup" onSubmit={(e) => { e.preventDefault(); setQuery({ ...form }) }}>
+      {!citizen && items?.length > 0 && !editing && (
+        <div className="panel tr-found">
+          <span>Mã <strong className="mono">{query.code.trim().toUpperCase()}</strong> · {query.phone.trim()}</span>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditing(true)}>Tra mã khác</button>
+        </div>
+      )}
+      {!citizen && (editing || !items?.length) && (
+        <form className="panel sos-lookup" onSubmit={(e) => { e.preventDefault(); setQuery({ ...form }); setEditing(false) }}>
           <div className="grid-2">
             <div className="field"><label className="field__label" htmlFor="t-code">Mã SOS</label>
               <input id="t-code" className="mono" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} /></div>

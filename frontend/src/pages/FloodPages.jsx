@@ -6,6 +6,9 @@ import { useAuth } from '../auth/AuthContext'
 import Alert from '../components/Alert'
 import OptionButtons from '../components/OptionButtons'
 import Spinner from '../components/Spinner'
+import { ago, personName } from '../admin/adminFormat'
+import { useSummary } from '../admin/SummaryContext'
+import { Badge, Drawer, Empty, KV, PageHead, RowOpen, Section, rowProps } from '../admin/ui'
 import { dateTime } from '../utils/format'
 
 const HomeMap = lazy(() => import('../components/HomeMap'))
@@ -102,63 +105,117 @@ export function FloodMapPage() {
   )
 }
 
-/** CN21: approve, reject, change level, merge nearby reports. */
+function FloodPhoto({ id }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    let u = ''
+    api.get(`/admin/flood-points/${id}/photo/`, { responseType: 'blob' }).then((r) => { u = URL.createObjectURL(r.data); setUrl(u) }).catch(() => {})
+    return () => { if (u) URL.revokeObjectURL(u) }
+  }, [id])
+  return url ? <img src={url} alt="Ảnh điểm ngập" className="sos-photo" /> : null
+}
+
+const FLOOD_TONE = { pending: 'warn', approved: 'ok', rejected: 'muted', expired: 'muted' }
+
+/** CN21: pending reports first (approve / reject in the row), then the others; details in a side panel. */
 export function AdminFloodPage() {
-  const [filter, setFilter] = useState('')
-  const [items, setItems] = useState(null)
+  const [filter, setFilter] = useState('approved')
+  const [pending, setPending] = useState(null)
+  const [others, setOthers] = useState(null)
+  const [open, setOpen] = useState(null)
   const [msg, setMsg] = useState('')
-  const load = useCallback(() => api.get('/admin/flood-points/', { params: filter ? { status: filter } : {} })
-    .then((r) => setItems(r.data)).catch((e) => setMsg(parseError(e).message)), [filter])
+  const { reload: reloadSummary } = useSummary()
+  const load = useCallback(() => Promise.all([
+    api.get('/admin/flood-points/', { params: { status: 'pending' } }),
+    api.get('/admin/flood-points/', { params: { status: filter } }),
+  ]).then(([p, o]) => { setPending(p.data); setOthers(o.data) }).catch((e) => setMsg(parseError(e).message)), [filter])
   useEffect(() => { load() }, [load])
 
   async function act(p, action, body) {
     setMsg('')
-    try { await api.post(`/admin/flood-points/${p.id}/${action}/`, body); load() } catch (e) { setMsg(parseError(e).message) }
+    try { await api.post(`/admin/flood-points/${p.id}/${action}/`, body); load(); reloadSummary() } catch (e) { setMsg(parseError(e).message) }
   }
-  const near = (p) => (items || []).filter((q) => q.id !== p.id && q.status === 'approved'
+  const all = [...(pending || []), ...(others || [])]
+  const approved = all.filter((q) => q.status === 'approved')
+  const near = (p) => approved.filter((q) => q.id !== p.id
     && Math.hypot(q.latitude - p.latitude, (q.longitude - p.longitude) * Math.cos(p.latitude * Math.PI / 180)) * 111320 < 300)
+  const sel = all.find((p) => p.id === open)
+  const mapPoints = [...new Map(all.filter((p) => ['pending', 'approved'].includes(p.status)).map((p) => [p.id, p])).values()]
+
+  const row = (p, withActions) => (
+    <tr key={p.id} {...rowProps(open === p.id, () => setOpen(p.id))}>
+      <td><RowOpen onOpen={() => setOpen(p.id)}>{levelText(p.level)}</RowOpen>{p.is_demo && <> <Badge tone="warn">Demo</Badge></>}</td>
+      <td className="a-hide-sm">{personName(p.reporter)}</td>
+      <td className="a-time" title={dateTime(p.created_at)}>{ago(p.created_at)}</td>
+      {withActions ? (
+        <td><div className="a-actions">
+          <button type="button" className="btn btn--primary btn--sm" onClick={() => act(p, 'approve')}>Duyệt</button>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => act(p, 'reject')}>Từ chối</button>
+        </div></td>
+      ) : <td><Badge tone={FLOOD_TONE[p.status]}>{p.status_label}</Badge></td>}
+    </tr>
+  )
+  const table = (items, withActions) => (
+    <div className="a-table-wrap">
+      <table className="a-table">
+        <thead><tr><th>Mức ngập</th><th className="a-hide-sm">Người báo</th><th>Báo lúc</th><th>{withActions ? '' : 'Trạng thái'}</th></tr></thead>
+        <tbody>{items.map((p) => row(p, withActions))}</tbody>
+      </table>
+    </div>
+  )
 
   return (
-    <div className="page page--wide">
-      <div className="page__head">
-        <h1>Duyệt điểm ngập</h1>
-        <select aria-label="Lọc trạng thái" value={filter} onChange={(e) => setFilter(e.target.value)} className="select--auto">
-          <option value="">Chờ duyệt và đã duyệt</option><option value="pending">Chờ duyệt</option>
-          <option value="approved">Đã duyệt</option><option value="rejected">Từ chối</option><option value="expired">Hết hạn</option>
-        </select>
-      </div>
+    <div className="a-page--wide" style={{ display: 'contents' }}>
+      <PageHead title="Điểm ngập" sub={pending && `${pending.length} chờ duyệt · tự hết hạn nếu không xác nhận lại`} />
       <Alert type="error">{msg}</Alert>
-      {!items ? <Spinner /> : (
-        <div className="dispatch">
-          <div className="dispatch__map panel">
-            <Suspense fallback={<Spinner />}><OpsMap floods={items.filter((p) => p.status !== 'rejected')} sos={[]} teams={[]} fit={false} /></Suspense>
-          </div>
-          <ul className="sos-list dispatch__side">
-            {items.length === 0 && <li className="muted">Không có điểm ngập.</li>}
-            {items.map((p) => (
-              <li key={p.id} className="panel flood-row">
-                <div className="row">
-                  <strong>{levelText(p.level)}</strong>
-                  <span className={`sos-status-pill sos-status-pill--${p.status}`}>{p.status_label}</span>
-                  {p.is_demo && <span className="tag">Demo</span>}
-                </div>
-                <p className="small muted">#{p.id} · {p.reporter || '—'} · {dateTime(p.created_at)} · hết hạn {dateTime(p.expires_at)}</p>
-                <div className="row">
-                  {p.status === 'pending' && <button type="button" className="btn btn--primary btn--sm" onClick={() => act(p, 'approve')}>Duyệt</button>}
-                  {['pending', 'approved'].includes(p.status) && <button type="button" className="btn btn--ghost btn--sm" onClick={() => act(p, 'reject')}>Từ chối</button>}
-                  <select aria-label={`Sửa mức ngập #${p.id}`} value={p.level} onChange={(e) => act(p, 'level', { level: e.target.value })} className="select--auto">
-                    {FLOOD_LEVELS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
-                  </select>
-                  {near(p).length > 0 && ['pending', 'approved'].includes(p.status) && (
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => act(p, 'merge', { into: near(p)[0].id })}>
-                      Gộp vào #{near(p)[0].id} (gần)
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
+      <div className="a-dispatch">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
+          <Section title={<>Chờ duyệt{pending?.length > 0 && <Badge tone="warn">{pending.length}</Badge>}</>}>
+            {!pending ? <Spinner /> : pending.length === 0 ? <Empty>Không có điểm ngập chờ duyệt</Empty> : table(pending, true)}
+          </Section>
+          <Section title="Các điểm khác" action={
+            <select aria-label="Lọc trạng thái" value={filter} onChange={(e) => setFilter(e.target.value)} className="select--auto">
+              <option value="approved">Đã duyệt</option><option value="rejected">Từ chối</option><option value="expired">Hết hạn</option>
+            </select>}>
+            {!others ? <Spinner /> : others.length === 0 ? <Empty>Không có điểm ngập</Empty> : table(others, false)}
+          </Section>
         </div>
+        <div className="a-card a-dispatch__map">
+          <Suspense fallback={<Spinner />}><OpsMap floods={mapPoints} sos={[]} teams={[]} fit={false} /></Suspense>
+          <div className="legend small">
+            {FLOOD_LEVELS.map(([k, t]) => <span key={k} className="legend__item"><span className={`legend__dot pin--flood-${k}`} />{t}</span>)}
+          </div>
+        </div>
+      </div>
+      {sel && (
+        <Drawer label={`Chi tiết điểm ngập #${sel.id}`} onClose={() => setOpen(null)}
+          title={<>Điểm ngập #{sel.id} <Badge tone={FLOOD_TONE[sel.status]}>{sel.status_label}</Badge>{sel.is_demo && <Badge tone="warn">Demo</Badge>}</>}>
+          <KV rows={[
+            ['Mức ngập', levelText(sel.level)],
+            ['Người báo', sel.reporter],
+            ['Báo lúc', dateTime(sel.created_at)],
+            ['Hết hạn', dateTime(sel.expires_at)],
+            ['Vị trí', <span key="p" className="mono">{Number(sel.latitude).toFixed(5)}, {Number(sel.longitude).toFixed(5)}</span>],
+          ]} />
+          {sel.has_photo && <FloodPhoto id={sel.id} />}
+          {['pending', 'approved'].includes(sel.status) && (
+            <>
+              <div className="row">
+                {sel.status === 'pending' && <button type="button" className="btn btn--primary btn--sm" onClick={() => act(sel, 'approve')}>Duyệt</button>}
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => act(sel, 'reject')}>Từ chối</button>
+                {near(sel).length > 0 && (
+                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => act(sel, 'merge', { into: near(sel)[0].id })}>
+                    Gộp vào #{near(sel)[0].id}
+                  </button>
+                )}
+              </div>
+              <label htmlFor={`lvl-${sel.id}`} className="small">Sửa mức ngập</label>
+              <select id={`lvl-${sel.id}`} value={sel.level} onChange={(e) => act(sel, 'level', { level: e.target.value })}>
+                {FLOOD_LEVELS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+              </select>
+            </>
+          )}
+        </Drawer>
       )}
     </div>
   )

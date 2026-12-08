@@ -28,7 +28,8 @@ class SOS(models.Model):
         CANCELLED = "cancelled", "Huỷ"
         UNREACHABLE = "unreachable", "Không liên lạc được"
 
-    OPEN = (Status.NEW, Status.RECEIVED, Status.MOVING)
+    # "Không liên lạc được" stays open: it is never closed automatically nor anonymised.
+    OPEN = (Status.NEW, Status.RECEIVED, Status.MOVING, Status.UNREACHABLE)
     FINISHED = (Status.CLOSED, Status.CANCELLED)            # anonymised after sos_anonymize_days
 
     class People(models.TextChoices):
@@ -112,6 +113,10 @@ class SOSHistory(models.Model):
                               null=True, blank=True, related_name="+")
     actor_label = models.CharField("người thực hiện (lúc ghi)", max_length=255, blank=True)
     note = models.CharField("ghi chú", max_length=300, blank=True)
+    # Events that are not a status change (or that statistics need to find reliably).
+    event = models.CharField("sự kiện", max_length=12, blank=True, db_index=True,
+                             choices=[("sent", "Gửi SOS"), ("resent", "Gửi lại"), ("arrived", "Đội đến nơi"),
+                                      ("returned", "Trả lại nhiệm vụ"), ("auto_closed", "Hệ thống tự đóng")])
     time = models.DateTimeField("thời điểm", auto_now_add=True, db_index=True)
 
     class Meta:

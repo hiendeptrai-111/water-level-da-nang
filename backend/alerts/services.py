@@ -84,6 +84,8 @@ def recipients(level):
 
 
 def notify(alert, level, content, *, reminder, send_email):
+    from core.models import SiteState
+    send_email = send_email and not SiteState.get().demo_mode      # demo mode: never e-mail
     created = []
     subject = f"[Cảnh báo lũ Đà Nẵng] {content.splitlines()[0]}"[:200]
     for user in recipients(level):

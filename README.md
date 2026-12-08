@@ -2,13 +2,14 @@
 
 Website theo tài liệu đặc tả `docs/dac_ta_chuc_nang.md`, làm theo 5 giai đoạn (mục 8 của đặc tả).
 
-**Trạng thái: đã xong Giai đoạn 1, 2, 3 và 4.**
+**Trạng thái: đã xong cả 5 giai đoạn.** Chưa triển khai lên máy chủ thật (xem `docs/trien_khai.md`).
 
 - Giai đoạn 1: CN01–CN05 (tài khoản), CN23 (quản lý người dùng), CN28 (nhật ký hệ thống).
 - Giai đoạn 2: CN06–CN10 (hồ chứa, dự báo, cảnh báo tự động), CN12 (lịch sử cảnh báo), CN24 (ngưỡng và chỉ đạo), CN27 (tình trạng dữ liệu và mô hình).
 - Giai đoạn 3: CN13 (thời tiết theo phường/xã), CN14 (bản đồ mưa), CN25 (tọa độ và liên kết hồ – phường/xã).
 - Giao diện: đã làm lại toàn bộ theo thiết kế đã chốt `docs/thiet_ke_trang_chu.html`, gồm chế độ Sáng/Tối, trang chủ có bản đồ đập và mặt cắt ngang đập (xem mục "Giao diện" ở phần 2).
-- Giai đoạn 4: CN15–CN21 (SOS, theo dõi SOS, điều phối, gợi ý đội theo đường đi thực tế, nhiệm vụ đội cứu hộ, điểm ngập), CN26 (quản lý đội cứu hộ). Giai đoạn 5 chưa làm.
+- Giai đoạn 4: CN15–CN21 (SOS, theo dõi SOS, điều phối, gợi ý đội theo đường đi thực tế, nhiệm vụ đội cứu hộ, điểm ngập), CN26 (quản lý đội cứu hộ).
+- Giai đoạn 5: CN11 (cảnh báo khẩn cấp), CN22 (thống kê), email thật qua SMTP, lịch chạy `run_scheduler`, chế độ trình diễn, tài liệu API và cơ sở dữ liệu, chuẩn bị triển khai, test E2E (xem mục 4d).
 
 ```
 water-level-da-nang/
@@ -16,20 +17,22 @@ water-level-da-nang/
 │   ├── config/      settings (đọc .env), urls
 │   ├── accounts/    User, đăng ký/đăng nhập/xác thực email/mật khẩu, hồ sơ, quản lý người dùng
 │   ├── catalog/     Ward (phường/xã), RescueTeam (đội cứu hộ, bản tối thiểu)
-│   ├── core/        SystemConfig (tham số), AuditLog (nhật ký chỉ thêm)
+│   ├── core/        SystemConfig, AuditLog (nhật ký chỉ thêm), SiteState (chế độ trình diễn), scheduler
 │   ├── reservoirs/  Hồ chứa, số liệu vận hành, mưa, dự báo, ngưỡng, chỉ đạo, quy trình mỗi giờ
 │   ├── alerts/      Cảnh báo, thông báo, cảnh báo tự động (CN10)
 │   ├── weather/     Thời tiết phường/xã (bảng lưu đệm Open-Meteo), API thời tiết và bản đồ mưa
 │   ├── rescue/      SOS, lịch sử SOS, điểm ngập, điều phối, tính đường đi (OSMnx + NetworkX)
+│   ├── reports/     Thống kê (CN22), xuất CSV/Excel
 │   └── data/
 │       ├── wards.csv                 94 đơn vị theo Nghị quyết 1659/NQ-UBTVQH15 (có ghi nguồn)
 │       ├── ward_centroids.csv        tọa độ trung tâm, nguồn và độ tin cậy (OpenStreetMap, ODbL)
 │       ├── ward_boundaries.geojson   ranh giới 93 phường/xã (đã giản lược ~20 m) cho bản đồ mưa
 │       └── danang_boundary.geojson   ranh giới TP Đà Nẵng, dùng kiểm tra tọa độ
-├── frontend/    React (Vite) + React Router + Leaflet + Recharts
+├── frontend/    React (Vite) + React Router + Leaflet + Recharts; e2e/ (Playwright)
+├── deploy/      File MẪU (không tự cài): launchd, systemd, cron
 ├── du_bao/      Module dự báo chép từ thư mục nghiên cứu (xem du_bao/NGUON.md), KHÔNG sửa
 ├── kho_du_lieu/ Kho dữ liệu (không commit, nằm trong .gitignore), xem mục 4
-└── docs/        Tài liệu đặc tả
+└── docs/        Đặc tả, database.md (sinh tự động), trien_khai.md, anh-chup/ (ảnh chụp màn hình)
 ```
 
 ## Yêu cầu
@@ -61,9 +64,9 @@ python manage.py runserver          # http://localhost:8000
 
 Cần thêm một admin thật (không phải demo) thì chạy `python manage.py createsuperuser`, rồi nhập email, họ tên, số điện thoại và mật khẩu.
 
-**Email:** khi phát triển, email (xác thực, đặt lại mật khẩu, cảnh báo tự động) được **in ra terminal** đang chạy lệnh; mở đường dẫn trong đó để xác thực. Dùng SMTP thật thì sửa `EMAIL_BACKEND` và các biến `EMAIL_*` trong `.env`.
+**Email:** mặc định email (xác thực, đặt lại mật khẩu, cảnh báo) được **in ra terminal** đang chạy lệnh; mở đường dẫn trong đó để xác thực. Gửi thật qua Gmail: xem mục 4d, "Email thật".
 
-**Trang quản trị Django:** http://localhost:8000/django-admin/ (đăng nhập bằng tài khoản admin). Tại đây xem nhật ký hệ thống, số liệu, kết quả dự báo (chỉ xem), sửa tham số cấu hình và nhập tọa độ đập.
+**Trang quản trị Django:** http://localhost:8000/django-admin/ (đăng nhập bằng tài khoản admin; khi `DJANGO_DEBUG=false` trang này tắt, xem `docs/trien_khai.md`). Tại đây xem nhật ký hệ thống, số liệu, kết quả dự báo (chỉ xem), sửa tham số cấu hình và nhập tọa độ đập.
 
 ## 2. Frontend
 
@@ -72,7 +75,9 @@ cd frontend
 npm install
 cp .env.example .env     # không bắt buộc, giá trị mặc định đã dùng được
 npm run dev              # http://localhost:5173
-npm test                 # test phần tính toán mặt cắt đập và chế độ Sáng/Tối (node --test, không cần thư viện)
+npm test                 # test các hàm thuần (mặt cắt đập, Sáng/Tối, thanh trượt trình diễn, mẫu cảnh báo)
+npm run e2e              # 3 luồng E2E bằng Playwright (mục 5)
+npm run screenshots      # chụp các trang chính vào docs/anh-chup/ (mục 4d)
 ```
 
 Vite chuyển tiếp các request `/api` sang `http://localhost:8000`, nên phải chạy backend trước.
@@ -89,6 +94,34 @@ Vite chuyển tiếp các request `/api` sang `http://localhost:8000`, nên ph�
   - CARTO không dùng được vì nay bắt buộc API key. Server tile của openstreetmap.org không có kiểu tối, và trên máy phát triển đang bị chặn.
   - Vùng xem giới hạn quanh đất liền Đà Nẵng.
 - **Mặt cắt đập (`src/dam/DamCrossSection.jsx`):** dùng ở trang chủ và trang chi tiết hồ. Phần tính toán nằm trong `src/dam/crossSection.js` (hàm thuần, có test), theo đúng `renderVals()` của thiết kế.
+
+### Giao diện admin (thiết kế đã chốt: `docs/thiet_ke_admin.html`)
+
+Mọi trang `/admin...` dùng khung riêng `src/admin/AdminLayout.jsx`, không có thanh điều hướng của người dân. Màu dùng chung hệ Sáng/Tối ở trên; CSS riêng nằm trong `src/admin/admin.css` (tiền tố `a-`).
+
+- **Menu bên trái**, 3 nhóm, mỗi mục có biểu tượng:
+  - Điều hành: Tổng quan, Điều phối SOS, Cảnh báo (gồm phát khẩn cấp và lịch sử), Điểm ngập;
+  - Dữ liệu: Hồ chứa và ngưỡng, Thống kê;
+  - Hệ thống: Người dùng và đội, Việc định kỳ, Nhật ký.
+- **Số việc tồn** bên cạnh mục menu, lấy từ `GET /api/admin/summary/` và tải lại theo `dispatch_refresh_seconds`:
+  - Điều phối SOS = SOS chờ tiếp nhận + SOS quá 15 phút (đỏ nếu có SOS quá 15 phút);
+  - Điểm ngập = số báo chờ duyệt (vàng);
+  - Việc định kỳ = số việc quá hạn (vàng).
+- **Thanh trên:** nút Sáng/Tối, chuông thông báo, tên tài khoản, đăng xuất. Trên điện thoại, menu thu vào nút ☰.
+- **Quy tắc chữ:**
+  - đầu trang chỉ có tiêu đề và tối đa một dòng phụ; nút chính ở góc phải;
+  - số liệu viết to bằng IBM Plex Mono;
+  - giải thích dài nằm trong nút (?);
+  - bảng tối đa 5–6 cột; bấm một dòng để mở khung chi tiết bên phải;
+  - bộ lọc gom một hàng, ô ít dùng nằm trong "Thêm bộ lọc";
+  - trạng thái luôn là huy hiệu màu kèm chữ.
+- **`/admin` (Tổng quan):**
+  - 4 ô "Cần xử lý ngay": ô bằng 0 thì mờ, ô "SOS quá 15 phút" có viền đỏ khi lớn hơn 0;
+  - các khối 4 hồ chứa, tình trạng hệ thống, 5 hoạt động gần đây;
+  - nút "Cập nhật ngay".
+- **Chi tiết kỹ thuật** trước đây ở `/admin` chuyển sang:
+  - `/admin/jobs`: việc định kỳ, từng bước cập nhật, số liệu 7 ngày, mô hình, tham số, chế độ trình diễn;
+  - `/admin/logs`: nhật ký thao tác.
 
 ## 3. Tài khoản demo
 
@@ -111,7 +144,7 @@ Tài khoản bạn tự đăng ký hoặc tạo bằng `createsuperuser` không 
 
 - **Chưa đăng nhập:** vào `/sos`, nhập số điện thoại bất kỳ dạng `09xxxxxxxx`, nhấn giữ nút đỏ 3 giây. Ghi lại mã SOS để xem ở `/sos/track` (nhập mã cùng số điện thoại đã gửi).
 - **Người dân** (`dan1@demo.example.com`): gửi SOS không cần nhập số điện thoại; xem ở menu "SOS của tôi"; báo điểm ngập ở `/flood-points/report` (cần admin duyệt).
-- **Admin** (`admin@demo.example.com`): vào "Điều phối SOS" (`/admin/sos`), chọn một SOS, bấm "Tiếp nhận", "Gợi ý đội", rồi "Phân công". Duyệt điểm ngập ở `/admin/flood-points`.
+- **Admin** (`admin@demo.example.com`): vào "Điều phối SOS" (`/admin/sos`), bấm một SOS để mở khung chi tiết (3 đội gợi ý tự hiện), bấm "Tiếp nhận" rồi "Phân công". Duyệt điểm ngập ở `/admin/flood-points`.
 - **Đội cứu hộ** (`doi1@demo.example.com`): ở `/rescue/tasks` thấy nhiệm vụ được giao. SOS chờ quá 15 phút chưa được phân công sẽ hiện ở mục "SOS chờ nhận"; số điện thoại chỉ hiện sau khi bấm "Nhận".
 
 **SOS demo:** 3 SOS mô phỏng, số điện thoại `0900000101`, `0900000102`, `0900000103`. Mã SOS được tạo ngẫu nhiên mỗi lần chạy `seed_demo_data`; xem mã ở trang Điều phối SOS (đăng nhập admin). Dùng mã cùng số điện thoại tương ứng để xem ở `/sos/track`.
@@ -180,11 +213,7 @@ Ba lệnh nạp (`load_*`, `fetch_rain_history`) chạy lại nhiều lần khô
 
 Mỗi bước, và mỗi hồ trong từng bước, được ghi vào `UpdateRun`. Một hồ lỗi không làm dừng các hồ khác. Mức cảnh báo lấy nguyên từ kết quả `du_bao()`, chỉ đổi tên mức: `binh_thuong` → `normal`, `theo_doi` → `watch`, `canh_bao` → `warning`.
 
-Lệnh **không tự bật cron**. Muốn chạy tự động thì tạo thư mục `backend/logs/`, rồi thêm dòng mà `python manage.py update_forecasts --print-cron` in ra bằng `crontab -e`. Ví dụ:
-
-```
-20 * * * * cd /đường/dẫn/backend && .venv/bin/python manage.py update_forecasts >> logs/update_forecasts.log 2>&1
-```
+Lệnh **không tự bật cron**. Từ giai đoạn 5, mọi việc định kỳ (kể cả `update_forecasts`) chạy bằng một lệnh duy nhất `run_scheduler` (mục 4d); không cần dòng cron riêng cho từng lệnh.
 
 **Phát lại (`replay_forecasts`)** dùng để trình diễn khi thời tiết hiện tại bình thường:
 
@@ -200,7 +229,7 @@ Lệnh **không tự bật cron**. Muốn chạy tự động thì tạo thư m�
 - Nếu mức "Cảnh báo" kéo dài, hệ thống nhắc lại sau mỗi 3 giờ dự báo (`warning_reminder_hours`).
 - Admin nhận cả mức "Theo dõi" và "Cảnh báo". Đội cứu hộ chỉ nhận mức "Cảnh báo". Người dân xem các cảnh báo mức "Cảnh báo" trên trang `/alerts`.
 - Thông báo gửi qua website (chuông trên thanh điều hướng, có nút "Đã xem" và lưu thời điểm xem) và qua email.
-- Mức "Khẩn cấp" do admin phát là phần của giai đoạn 5, chưa làm.
+- Mức "Khẩn cấp" do admin phát thủ công (CN11, mục 4d).
 
 ### Tham số mới trong SystemConfig
 
@@ -335,12 +364,9 @@ Mức: ≥ 60 Rất cao · 40–59 Cao · 20–39 Trung bình · < 20 Thấp
   - đổi tọa độ thành tâm phường/xã;
   - giữ thời điểm, phường/xã, trạng thái, lịch sử, số người, nhóm, mức nước để thống kê.
 
-Lệnh không tự bật cron. Dòng cron mẫu (`--print-cron`):
+- **Tự đóng (giai đoạn 5):** SOS ở trạng thái "Đã cứu" quá `sos_rescued_autoclose_hours` (48 giờ) được tự chuyển "Đóng". Lịch sử ghi người thực hiện "hệ thống", lý do "Tự đóng". Sau đó SOS được ẩn danh như bình thường. "Không liên lạc được" vẫn tính là đang mở: không tự đóng, không ẩn danh, và số điện thoại đó gửi lại thì cập nhật cùng SOS.
 
-```
-* * * * *  cd /đường/dẫn/backend && .venv/bin/python manage.py check_sos_claims >> logs/check_sos_claims.log 2>&1
-30 2 * * * cd /đường/dẫn/backend && .venv/bin/python manage.py anonymize_sos >> logs/anonymize_sos.log 2>&1
-```
+Hai lệnh `check_sos_claims` và `anonymize_sos` vẫn chạy tay được, nhưng khi chạy tự động thì dùng `run_scheduler` (mục 4d).
 
 ### Điểm ngập (CN20, CN21)
 
@@ -374,6 +400,172 @@ Trang quản trị Django → Đội cứu hộ: tên, căn cứ (vĩ độ, kin
 - Mạng đường lấy từ bản trích xuất OSM tại một thời điểm; muốn cập nhật thì tải file mới và chạy `fetch_road_network --refresh`.
 - Điểm ngập ảnh hưởng theo đoạn thẳng giữa hai nút của cạnh, không theo hình dạng cong chi tiết của con đường.
 
+## 4d. Giai đoạn 5: cảnh báo khẩn cấp, thống kê, lịch chạy, trình diễn
+
+### Cảnh báo khẩn cấp (CN11), `/admin/emergency`
+
+Chỉ admin. Các bước:
+
+1. Chọn hồ. Hệ thống gợi ý các phường/xã theo Phụ lục B:
+   - "Hạ du gần" lên đầu, rồi "Khu vực đập", được tích sẵn;
+   - "Hạ du đồng bằng" để admin tự quyết;
+   - admin bỏ tích hoặc thêm bất kỳ phường/xã nào khác.
+2. Chọn một **mẫu soạn sẵn**:
+   - mẫu có hướng dẫn hành động và các số 112 · 114 · 115;
+   - `{ho}` và `{gio}` được điền tên hồ và giờ hiệu lực;
+   - sửa tự do, tối đa 1000 ký tự.
+   - Chọn **thời điểm hiệu lực đến**.
+3. **Màn hình xác nhận:** số người nhận dự kiến (website và email) cùng bản xem trước giống biểu ngữ. Chưa gửi gì cho đến khi bấm "Phát cảnh báo ngay".
+4. **Người nhận:** người dân (role citizen) đang hoạt động, **đã xác thực email**, ở các phường/xã đã chọn.
+   - Ai cũng nhận thông báo trên website.
+   - Ai bật nhận email thì nhận thêm email.
+5. **Biểu ngữ đỏ** hiện trên mọi trang cho tới khi hết hiệu lực hoặc admin bấm "Kết thúc". Người dân của phường/xã được chọn thấy biểu ngữ nổi bật hơn, có nhãn "Khu vực của bạn" và xếp lên đầu.
+6. **Ghi nhật ký:** phát, sửa (nội dung, hiệu lực), kết thúc và mọi thay đổi mẫu đều ghi AuditLog.
+
+**Gửi email theo lô (`alerts/emergency.py`):**
+
+- Email được đưa vào hàng đợi (bảng `Notification`, kênh email, `sent=False`). Một luồng nền gửi ngay sau khi phát; `run_scheduler` gửi tiếp mỗi phút.
+- Mỗi lô `email_batch_size` (30) email, nghỉ `email_send_pause_ms` (500 ms) giữa hai email.
+- **Khi lỗi:** ghi lại lỗi (`last_error`, `attempts`), thử lại sau 2, 4, 8… phút, tối đa `email_max_attempts` (5) lần.
+- Email quá 24 giờ chưa gửi được thì bỏ, vì nội dung đã cũ.
+- Lỗi email không bao giờ chặn hay huỷ cảnh báo.
+
+### Thống kê (CN22), `/admin/stats`
+
+- **SOS:**
+  - số SOS theo ngày và theo phường/xã;
+  - tỷ lệ đã cứu, huỷ, trùng lặp (gộp);
+  - thời gian từ lúc gửi tới khi được xử lý (admin tiếp nhận hoặc phân công, hoặc đội nhận) và tới khi đội báo "Đã đến nơi": trung bình và trung vị, tính từ `SOSHistory`.
+- **Cảnh báo:** số cảnh báo theo mức và theo hồ.
+- **Bộ lọc:** khoảng ngày (mặc định 30 ngày); công tắc "Gồm dữ liệu demo / mô phỏng" (mặc định **loại trừ** SOS demo và cảnh báo mô phỏng).
+- **Biểu đồ:** recharts. Bảng phường/xã có chế độ "Xem dạng bảng".
+- **Xuất CSV** (UTF-8 BOM) và **Excel** (.xlsx, mỗi bảng một sheet, kèm danh sách SOS). File xuất không có dữ liệu cá nhân (không có số điện thoại, không có vị trí chính xác).
+
+### Email thật (SMTP, ví dụ Gmail)
+
+Mặc định vẫn là console backend (email in ra terminal). Gửi thật qua Gmail:
+
+1. Bật **Xác minh 2 bước** cho tài khoản Google.
+2. Vào <https://myaccount.google.com/apppasswords>, tạo **Mật khẩu ứng dụng** (16 ký tự). Đây không phải mật khẩu Gmail.
+3. Trong `backend/.env` (không commit):
+   ```
+   EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+   EMAIL_HOST=smtp.gmail.com
+   EMAIL_PORT=587
+   EMAIL_USE_TLS=true
+   EMAIL_HOST_USER=ten.ban@gmail.com
+   EMAIL_HOST_PASSWORD=<mật khẩu ứng dụng 16 ký tự>
+   DEFAULT_FROM_EMAIL=Canh bao lu Da Nang <ten.ban@gmail.com>
+   ```
+4. Khởi động lại `runserver` và `run_scheduler`. Thử bằng cách đăng ký một tài khoản với email thật.
+
+Ghi chú:
+
+- Gmail cá nhân giới hạn khoảng 500 email/ngày. Nhiều hơn thì dùng dịch vụ gửi email (SendGrid, Mailgun, Amazon SES…), chỉ cần đổi `EMAIL_HOST`, `EMAIL_HOST_USER` và `EMAIL_HOST_PASSWORD`.
+- `EMAIL_TIMEOUT` (20 giây) để máy chủ SMTP treo không làm kẹt hàng đợi.
+
+### Lịch chạy (`run_scheduler`)
+
+Một tiến trình chạy mọi việc định kỳ. Mỗi việc độc lập: việc này lỗi không làm dừng việc khác. Mỗi lần chạy ghi một dòng `UpdateRun` (bước `job_*`).
+
+| Việc | Chu kỳ | Làm gì |
+|---|---|---|
+| `update_forecasts` | 1 giờ | Số liệu hồ, mưa, dự báo, cảnh báo tự động, thời tiết. Chạy ở luồng riêng nên không chặn các việc mỗi phút |
+| `check_sos_claims` | 1 phút | SOS chờ quá 15 phút: báo các đội; cập nhật điểm ưu tiên |
+| `expire_floods` | 1 phút | Điểm ngập hết hạn |
+| `email_queue` | 1 phút | Gửi hàng đợi email |
+| `autoclose_sos` | 1 ngày | Tự đóng SOS "Đã cứu" quá 48 giờ |
+| `anonymize_sos` | 1 ngày | Ẩn danh hoá SOS |
+
+```bash
+cd backend
+python manage.py run_scheduler            # chạy liên tục (Ctrl+C để dừng)
+python manage.py run_scheduler --once     # chạy các việc đến hạn rồi thoát (dùng với cron)
+python manage.py run_scheduler --job update_forecasts   # chạy ngay một việc
+python manage.py run_scheduler --list     # lần chạy gần nhất, việc nào quá hạn
+```
+
+- "Đến hạn" tính theo dòng `UpdateRun` cuối cùng của việc đó, nên khởi động lại không làm chạy trùng.
+- Advisory lock của PostgreSQL chặn hai lượt của cùng một việc chạy cùng lúc, kể cả khi lỡ chạy hai tiến trình hoặc vừa bấm nút "Cập nhật ngay".
+
+**Chạy tự động trên macOS (launchd).** Không có gì được cài tự động. File mẫu: `deploy/launchd/vn.danang.waterlevel.scheduler.plist`.
+
+```bash
+# 1. Sửa /DUONG/DAN/TOI/water-level-da-nang trong file (3 chỗ) thành đường dẫn thật
+cp deploy/launchd/vn.danang.waterlevel.scheduler.plist ~/Library/LaunchAgents/
+launchctl load -w ~/Library/LaunchAgents/vn.danang.waterlevel.scheduler.plist
+tail -f /tmp/water-level-scheduler.log            # xem nhật ký
+launchctl unload -w ~/Library/LaunchAgents/vn.danang.waterlevel.scheduler.plist   # dừng
+```
+
+- **Linux (systemd):** dùng `deploy/systemd/water-level-scheduler.service` (cách cài ghi ở đầu file).
+- **Chỉ dùng được cron:** dùng `deploy/cron.example` (`run_scheduler --once` mỗi phút).
+- Các dòng cron riêng lẻ ở giai đoạn 2 và 4 không cần nữa. Đừng chạy cả hai cách cùng lúc; nếu lỡ chạy thì khoá cũng chặn được chạy trùng.
+
+**Ở `/admin/jobs` (Việc định kỳ):**
+
+- Bảng hiện lần chạy gần nhất và trạng thái của từng việc; bấm một dòng để xem chi tiết hoặc lỗi.
+- Việc không chạy quá 2 chu kỳ (+2 phút) được đánh dấu **Quá hạn**, kèm cảnh báo kiểm tra `run_scheduler`.
+- Nút **"Cập nhật ngay"** (ở `/admin` và `/admin/jobs`) chạy `update_forecasts`:
+  - từ chối (409) khi việc này đang chạy;
+  - từ chối (429) trong `manual_update_cooldown_minutes` (5 phút) sau lần bấm trước;
+  - mỗi lần bấm được ghi nhật ký.
+
+### Chế độ trình diễn
+
+Bật và tắt ở `/admin/jobs`, thẻ "Trình diễn". Có thể chọn giờ bắt đầu; bỏ trống thì hệ thống chọn giờ có nhiều hồ ở mức "Cảnh báo" nhất. Khi bật:
+
+- **Toàn site** hiện dữ liệu mô phỏng tháng 10/2025 (kết quả `replay_forecasts`): trang chủ, chi tiết hồ, cảnh báo. Mọi API dùng chế độ xem này đều bị ép sang mô phỏng.
+- **Biểu ngữ "DỮ LIỆU MÔ PHỎNG"** luôn hiện ở đầu mọi trang, không tắt được. Biểu ngữ có **thanh trượt thời điểm** (±1 giờ): mặt cắt đập, màu điểm trên bản đồ và các cảnh báo đổi theo giờ đã chọn. Mỗi người xem tự kéo thanh trượt của mình (`?at=` trên URL).
+- **Không gửi email nào**, kể cả cảnh báo tự động, cảnh báo khẩn cấp và báo đội.
+- **Không lẫn vào số liệu thật:**
+  - SOS và báo điểm ngập tạo ra lúc này mang cờ `is_demo`;
+  - cảnh báo khẩn cấp phát lúc này mang cờ `is_simulation`;
+  - thống kê mặc định loại trừ cả hai.
+- Bật hoặc tắt đều ghi nhật ký.
+- Trang admin không hiện biểu ngữ trình diễn mà chỉ hiện huy hiệu "Đang trình diễn" ở thanh trên. Số liệu ở Tổng quan chỉ tính dữ liệu thật; phần mô phỏng ghi riêng một dòng.
+
+### Tài liệu API và cơ sở dữ liệu
+
+- **`/api/docs/`** (Swagger UI) và `/api/schema/` (OpenAPI 3) do **drf-spectacular** sinh từ mã nguồn. Khi `DJANGO_DEBUG=true` thì mở tự do (qua Vite: http://localhost:5173/api/docs/). Khi `false` thì chỉ admin xem được.
+- **`docs/database.md`:** mọi bảng và cột (tên, kiểu PostgreSQL, ràng buộc, khoá ngoại), sinh bằng `python manage.py export_db_schema`. Chạy lại lệnh này sau khi sửa model.
+
+### Chuẩn bị triển khai
+
+Xem **`docs/trien_khai.md`**. Tài liệu gồm:
+
+- biến môi trường khi `DJANGO_DEBUG=false`;
+- `DATABASE_URL` của Supabase với `sslmode=require`;
+- gunicorn và whitenoise;
+- tài khoản Stadia;
+- tạo admin thật;
+- `run_scheduler` bằng systemd;
+- dựng lại file Geofabrik và đồ thị đường;
+- danh sách kiểm tra trước khi công bố.
+
+Dự án **chưa được triển khai thật**.
+
+### Ảnh chụp màn hình (`docs/anh-chup/`)
+
+`npm run screenshots` (trong `frontend/`) chụp mọi trang chính và mọi trang admin × Sáng/Tối × máy tính/điện thoại, đặt tên dạng `trang-chu-dien-thoai-toi.png`.
+
+- Có thêm ảnh khung chi tiết SOS (`admin-dieu-phoi-sos-chi-tiet-*`) và ảnh menu admin mở trên điện thoại (`admin-menu-dien-thoai-*`).
+- Script chỉ mở khung và tick ô để chụp, không bấm gửi.
+
+- Script chạy với server phát triển và DB phát triển, **chỉ đọc**: đăng nhập bằng tài khoản demo, không tạo SOS, cảnh báo hay báo cáo nào.
+- Ảnh chế độ trình diễn và ảnh biểu ngữ khẩn cấp dùng dữ liệu giả lập ngay trong trình duyệt (ghi rõ "[ẢNH MẪU]").
+- Mọi ảnh chụp đều lưu ở `docs/anh-chup/`, không để ở thư mục tạm.
+
+### Tham số mới trong SystemConfig
+
+| Khoá | Mặc định | Ý nghĩa |
+|---|---|---|
+| `sos_rescued_autoclose_hours` | 48 giờ | SOS "Đã cứu" quá thời gian này thì tự Đóng |
+| `email_batch_size` | 30 | Số email mỗi lô |
+| `email_send_pause_ms` | 500 ms | Nghỉ giữa hai email |
+| `email_max_attempts` | 5 lần | Số lần thử gửi tối đa |
+| `manual_update_cooldown_minutes` | 5 phút | Khoá nút "Cập nhật ngay" sau mỗi lần bấm |
+
 ## 5. Chạy test
 
 User `water` cần quyền tạo database tạm `test_water_level`. Cấp quyền một lần:
@@ -392,6 +584,24 @@ python manage.py test
 Nếu không muốn cấp quyền, chạy test bằng một user đã có sẵn quyền đó. Ví dụ với Postgres.app: `DB_USER=$(whoami) python manage.py test`.
 
 Frontend: `cd frontend && npm test`.
+
+**E2E (Playwright):** chạy `cd frontend && npm run e2e`. Cần Postgres.app đang chạy, Google Chrome và virtualenv của backend.
+
+- Lệnh tự dựng một database **riêng** `water_level_e2e`: xoá và tạo lại mỗi lần, không bao giờ đụng `water_level`.
+- Nạp phường/xã, các hồ và tài khoản demo, rồi chạy Django ở cổng 8001 (email ra console, ghi vào `frontend/e2e/.out/backend.log`) và Vite ở cổng 5174.
+- Ba luồng:
+  1. **Đăng ký → xác thực email → trang chủ:** lấy link xác thực từ email in ra console, đăng nhập, đổi Sáng/Tối, tải lại trang vẫn giữ lựa chọn.
+  2. **Khách gửi SOS → xử lý → khách xem trạng thái:**
+     - khách chưa đăng nhập gửi SOS (GPS giả lập ở Đại Lộc, nhấn giữ 3 giây);
+     - admin tiếp nhận, gợi ý đội, phân công;
+     - đội báo "Đã đến nơi" rồi "Đã cứu";
+     - người gửi thấy trạng thái "Đã cứu".
+  3. **Admin phát cảnh báo khẩn cấp:**
+     - chọn hồ, tích Xã Đại Lộc, dùng mẫu, xác nhận;
+     - người dân Đại Lộc thấy biểu ngữ đỏ "Khu vực của bạn" và nhận email (console); người dân phường không được chọn không nhận;
+     - admin kết thúc, biểu ngữ biến mất.
+
+Test song song thật (2 thread, mỗi thread một kết nối DB, cùng nhận một SOS / cùng bấm "Tiếp nhận") nằm ở `rescue/tests/test_concurrency.py`. Kết quả mong đợi: chỉ một thread thành công.
 
 Test giai đoạn 4 dùng một đồ thị đường nhỏ dựng sẵn (không cần file mạng đường).
 
@@ -479,6 +689,25 @@ Khi xem mô phỏng tại thời điểm `at`, các trường "hiệu lực đ�
 | `POST /api/flood-points/`, `POST /api/flood-points/{id}/confirm/` | Đã đăng nhập; xác nhận lại: đội/admin | Báo điểm ngập (CN20); gia hạn |
 | `GET /api/admin/flood-points/`, `POST .../{id}/approve|reject|level|merge/` | Admin | Duyệt điểm ngập (CN21) |
 
+### Giai đoạn 5
+
+| Phương thức, đường dẫn | Quyền | Chức năng |
+|---|---|---|
+| `GET /api/site/` | Công khai | Chế độ trình diễn (`demo_mode`, `demo_at`) và khoảng dữ liệu mô phỏng |
+| `GET /api/alerts/banner/` | Công khai | Cảnh báo khẩn cấp đang hiệu lực cho biểu ngữ đỏ; `in_my_ward` xếp lên đầu |
+| `GET /api/admin/emergency/suggest/?reservoirs=av,st` | Admin | Phường/xã gợi ý, "hạ du gần" lên đầu |
+| `POST /api/admin/emergency/preview/` | Admin | `{reservoirs, wards, content, valid_until}`: số người nhận dự kiến, bản xem trước (không gửi gì) |
+| `GET/POST /api/admin/emergency/` | Admin | Danh sách (kèm tiến độ email); phát cảnh báo |
+| `PATCH /api/admin/emergency/{id}/`, `POST .../end/` | Admin | Sửa nội dung / hiệu lực; kết thúc sớm |
+| `GET/POST/PATCH/DELETE /api/admin/alert-templates/` | Admin | Mẫu nội dung khẩn cấp |
+| `GET /api/admin/summary/` | Admin | Tổng quan `/admin` và số trên menu. Trả về:<br>• SOS chờ tiếp nhận (kèm thời gian chờ lâu nhất), SOS quá 15 phút;<br>• điểm ngập chờ duyệt, cảnh báo đang hiệu lực;<br>• tình trạng 4 nhóm việc, 5 hoạt động gần nhất.<br>Chỉ tính dữ liệu thật; khi bật trình diễn, số mô phỏng nằm riêng trong `demo`. |
+| `GET /api/admin/stats/?from=&to=&include_demo=` | Admin | Thống kê (CN22) |
+| `GET /api/admin/stats/export/?file=csv\|xlsx&from=&to=&include_demo=` | Admin | Xuất CSV / Excel |
+| `GET /api/admin/jobs/` | Admin | Việc định kỳ: lần chạy gần nhất, quá hạn, email đang chờ |
+| `POST /api/admin/jobs/update_forecasts/run/` | Admin | "Cập nhật ngay" (409 khi đang chạy, 429 khi chưa hết thời gian chờ) |
+| `POST /api/admin/demo-mode/` | Admin | `{enabled, at?}` bật/tắt chế độ trình diễn |
+| `GET /api/docs/`, `GET /api/schema/` | Công khai khi DEBUG, admin khi không DEBUG | Tài liệu API (drf-spectacular) |
+
 ## 7. Bảng đối chiếu tên
 
 Code dùng tên tiếng Anh; giao diện hoàn toàn bằng tiếng Việt. Cột 1 là tên hoặc mã trong `docs/dac_ta_chuc_nang.md` (hoặc tên mô tả trong yêu cầu), cột 2 là tên trong code.
@@ -514,6 +743,10 @@ Code dùng tên tiếng Anh; giao diện hoàn toàn bằng tiếng Việt. Cộ
 | CN24 Hồ chứa và ngưỡng, `/admin/nguong` (đặc tả: `/admin/danh-muc`) | `/api/admin/thresholds/`, `/api/admin/directives/`, màn hình `/admin/thresholds` |
 | CN27 Tình trạng dữ liệu và mô hình, `/admin` | `GET /api/admin/data-status/`, màn hình `/admin` |
 | CN28 Nhật ký hệ thống | `core.AuditLog`, `/api/admin/audit-logs/`, Django admin |
+| CN11 Cảnh báo khẩn cấp, `/admin/canh-bao-khan-cap` | `/api/admin/emergency/`, `/api/admin/alert-templates/`, `alerts/emergency.py`; màn hình `/admin/emergency`; biểu ngữ `EmergencyBanner` (`/api/alerts/banner/`) |
+| CN22 Thống kê, `/admin/thong-ke` | app `reports`: `/api/admin/stats/`, `/api/admin/stats/export/`; màn hình `/admin/stats` |
+| Lịch chạy định kỳ | `core/scheduler.py`, lệnh `run_scheduler`; `/api/admin/jobs/`; bảng "Việc định kỳ" ở `/admin` |
+| Chế độ trình diễn | `core.SiteState`, `/api/site/`, `/api/admin/demo-mode/`; `SiteContext`, `DemoBanner` |
 | `/api/ho-chua/`, `/api/ho-chua/<ma>/` | `/api/reservoirs/`, `/api/reservoirs/{code}/` |
 | `/api/ho-chua/<ma>/du-bao/` | `/api/reservoirs/{code}/forecast/` |
 | `/api/ho-chua/<ma>/lich-su/?tu=&den=` | `/api/reservoirs/{code}/history/?from=&to=` |
@@ -527,7 +760,8 @@ Code dùng tên tiếng Anh; giao diện hoàn toàn bằng tiếng Việt. Cộ
 | DoiCuuHo: so_thanh_vien, can_cu, trang_thai (ranh/dang_lam/nghi), vi_tri_hien_tai, khu_vuc_phu_trach | `catalog.RescueTeam`: member_count, base_name, base_latitude/base_longitude, status (`available`/`busy`/`off`), current_latitude/current_longitude, location_updated_at, service_wards |
 | SOS: ma, nguoi_gui, so_dien_thoai, vi_do, kinh_do, do_chinh_xac, phuong_xa, so_nguoi, nhom_uu_tien, muc_nuoc, ghi_chu, anh, diem_uu_tien, trang_thai, doi, gop_vao, gui_luc, an_danh_luc | `rescue.SOS`: code, sender, phone, latitude, longitude, accuracy_m, ward, people_count, vulnerable_groups, water_level, note, photo, priority_score, status, team, merged_into, created_at, anonymized_at |
 | trang_thai SOS: moi_gui / da_tiep_nhan / dang_di_chuyen / da_cuu / dong / huy / khong_lien_lac_duoc | `new` / `received` / `moving` / `rescued` / `closed` / `cancelled` / `unreachable` |
-| LichSuSOS: tu_trang_thai, sang_trang_thai, nguoi_thuc_hien, ghi_chu, thoi_diem | `rescue.SOSHistory`: from_status, to_status, actor, note, time |
+| LichSuSOS: tu_trang_thai, sang_trang_thai, nguoi_thuc_hien, ghi_chu, thoi_diem | `rescue.SOSHistory`: from_status, to_status, actor (`actor_label` "hệ thống" khi tự động), note, time; thêm `event` (`sent`/`resent`/`arrived`/`returned`/`auto_closed`) |
+| (dữ liệu demo) | `SOS.is_demo`, `FloodPoint.is_demo` |
 | DiemNgap: muc (di_lai_duoc/xe_may_khong_qua/o_to_khong_qua/chi_ca_no), anh, nguoi_bao, trang_thai (cho_duyet/da_duyet/tu_choi/het_han), nguoi_duyet, het_han_luc | `rescue.FloodPoint`: level (`passable`/`no_motorbike`/`no_car`/`boat_only`), photo, reporter, status (`pending`/`approved`/`rejected`/`expired`), approved_by, expires_at |
 | NguoiDung | `accounts.User` |
 | CauHinh | `core.SystemConfig` |
@@ -547,7 +781,9 @@ Code dùng tên tiếng Anh; giao diện hoàn toàn bằng tiếng Việt. Cộ
 | CanhBao: muc, nguon, noi_dung, bat_dau, hieu_luc_den, ket_thuc_luc, nguoi_phat, ket_qua_du_bao, la_mo_phong, hồ, phường/xã | `alerts.Alert`: level, source, content, starts_at, valid_until, ended_at, issued_by, forecast, is_simulation, reservoirs, wards |
 | muc theo_doi / canh_bao / khan_cap; nguon tu_dong / thu_cong | `watch` / `warning` / `emergency`; `auto` / `manual` |
 | Mức của `du_bao()`: binh_thuong / theo_doi / canh_bao | `AlertLevel`: `normal` / `watch` / `warning` (chỉ đổi tên, không tính lại) |
-| ThongBao: nguoi_nhan, canh_bao, kenh, noi_dung, da_gui, da_xem_luc | `alerts.Notification`: recipient, alert, channel (`web` / `email`), content, sent, seen_at |
+| ThongBao: nguoi_nhan, canh_bao, kenh, noi_dung, da_gui, da_xem_luc | `alerts.Notification`: recipient, alert, channel (`web` / `email`), content, sent, seen_at; hàng đợi email: attempts, last_error, next_attempt_at |
+| Mẫu nội dung cảnh báo khẩn cấp | `alerts.AlertTemplate`: name, content, display_order |
+| Trạng thái chế độ trình diễn | `core.SiteState` (một dòng): demo_mode, demo_at, updated_by |
 | (không có trong đặc tả) | `alerts.AlertState`: mức gần nhất của mỗi hồ, để xét "mức tăng" |
 | LanCapNhat: bat_dau, ket_thuc, buoc, thanh_cong, loi | `reservoirs.UpdateRun`: started_at, finished_at, step, success, error (bước thời tiết: `weather`) |
 | app thời tiết | app `weather` |
@@ -574,6 +810,9 @@ Code dùng tên tiếng Anh; giao diện hoàn toàn bằng tiếng Việt. Cộ
 | CauHinh ngưỡng "Mưa lớn" | `SystemConfig` `heavy_rain_threshold_mm` |
 | phat_lai --tu --den | `replay_forecasts --from --to` |
 | CauHinh chu_ky_tai_lai_tong_quan | `SystemConfig` `overview_refresh_minutes` |
+| chạy mọi việc định kỳ | `run_scheduler` (`--once`, `--job`, `--list`) |
+| sinh tài liệu cơ sở dữ liệu | `export_db_schema` → `docs/database.md` |
+| CauHinh tự đóng SOS, lô email, khoá nút cập nhật | `sos_rescued_autoclose_hours`, `email_batch_size`, `email_send_pause_ms`, `email_max_attempts`, `manual_update_cooldown_minutes` |
 
 ## 8. Ghi chú bảo mật
 
@@ -587,3 +826,6 @@ Code dùng tên tiếng Anh; giao diện hoàn toàn bằng tiếng Việt. Cộ
 - Mọi tham số (thời gian khoá, hạn link, thời hạn JWT, ngưỡng dữ liệu cũ, ...) nằm trong bảng SystemConfig; admin sửa được, không viết cứng trong code.
 - `seed_demo_data` từ chối chạy khi `DJANGO_DEBUG=false`. Lệnh tạo thêm căn cứ cho 2 đội, 4 điểm ngập và 3 SOS mô phỏng ở các xã hạ du, tất cả đánh dấu demo.
 - Số điện thoại người gửi SOS: chỉ admin và đội đã nhận SOS đó xem được. Ảnh SOS và ảnh điểm ngập không phải tệp công khai, chỉ tải qua API có kiểm tra quyền. Điểm ngập công khai không kèm người báo.
+- Cảnh báo khẩn cấp, mẫu nội dung, thống kê, việc định kỳ và chế độ trình diễn đều chỉ admin dùng được; quyền được kiểm tra ở API, không chỉ ẩn nút.
+- Khi `DJANGO_DEBUG=false`: trang quản trị Django không được mount (trừ khi bật `DJANGO_ADMIN_ENABLED`), `/api/docs/` chỉ admin xem được, lỗi không lộ chi tiết. Có test tự động trong `core/tests/test_deploy.py`.
+- Mật khẩu SMTP và chuỗi kết nối cơ sở dữ liệu chỉ nằm trong `backend/.env`, không bao giờ trong code hay commit.

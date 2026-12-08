@@ -17,8 +17,9 @@ function periodNote(periodId, viewDate) {
  * Cross-section of one dam (design: docs/thiet_ke_trang_chu.html, renderVals()).
  * `r` is a reservoir from /api/reservoirs/<code>/ (with forecast). `viewDate` = the date
  * being viewed (replay time in simulation mode; default today), used for the default period.
+ * `compact`: the reservoir page, which shows the name, warnings, forecast and notes itself.
  */
-export default function DamCrossSection({ r, viewDate, showDetailLink = true, detailQuery = '' }) {
+export default function DamCrossSection({ r, viewDate, showDetailLink = true, detailQuery = '', compact = false }) {
   const info = RESERVOIR_INFO[r.code] || { river: r.name, basin: '' }
   const [today] = useState(() => new Date())
   const date = viewDate || today
@@ -30,16 +31,20 @@ export default function DamCrossSection({ r, viewDate, showDetailLink = true, de
   const byH = Object.fromEntries((r.forecast || []).map((f) => [f.horizon, f]))
 
   return (
-    <section aria-label="Mặt cắt ngang đập đang chọn" className="xs panel">
-      <div className="xs__head">
-        <div>
-          <div className="eyebrow">Mặt cắt ngang đập</div>
-          <h2 className="xs__name">{r.name}</h2>
-          <div className="xs__sub">{info.river} · nhánh {info.basin}</div>
-        </div>
-        <LevelBadge level={level} size="lg" />
-      </div>
-      <p className="xs__plain">{plainSentence(r)}</p>
+    <section aria-label="Mặt cắt ngang đập đang chọn" className={`xs panel${compact ? ' xs--compact' : ''}`}>
+      {!compact && (
+        <>
+          <div className="xs__head">
+            <div>
+              <div className="eyebrow">Mặt cắt ngang đập</div>
+              <h2 className="xs__name">{r.name}</h2>
+              <div className="xs__sub">{info.river} · nhánh {info.basin}</div>
+            </div>
+            <LevelBadge level={level} size="lg" />
+          </div>
+          <p className="xs__plain">{plainSentence(r)}</p>
+        </>
+      )}
 
       <div className="stat-grid">
         <div className="stat">
@@ -109,7 +114,7 @@ export default function DamCrossSection({ r, viewDate, showDetailLink = true, de
         <span className="xs__tag xs__tag--lake">Lòng hồ</span>
         <span className="xs__tag xs__tag--down" style={{ bottom: `calc(${x.downPct}% + 8px)` }}>Hạ lưu</span>
         <span className="xs__tag xs__tag--note">Đập vẽ minh hoạ</span>
-        {(r.stale || r.needs_confirmation) && (
+        {!compact && (r.stale || r.needs_confirmation) && (
           <span className="xs__warn" role="note">
             {r.stale && <>Dữ liệu chưa được cập nhật · số liệu lúc {dateTime(r.data_time)}</>}
             {r.stale && r.needs_confirmation && <br />}
@@ -144,7 +149,7 @@ export default function DamCrossSection({ r, viewDate, showDetailLink = true, de
         ))}
       </div>
 
-      <div className="xs__fc-block">
+      {!compact && <div className="xs__fc-block">
         <div className="xs__fc-title">Dự báo mực nước</div>
         {!r.forecast_available && <div className="xs__fc-none">Chưa đủ dữ liệu để dự báo</div>}
         <div className="stat-grid">
@@ -168,12 +173,14 @@ export default function DamCrossSection({ r, viewDate, showDetailLink = true, de
             )
           })}
         </div>
-      </div>
+      </div>}
 
-      <div className="xs__foot">
-        <div className="xs__foot-note">Ngưỡng vận hành theo Quyết định 1865/QĐ-TTg, không phải ngưỡng mất an toàn của đập. Kết quả dự báo mang tính tham khảo.</div>
-        {showDetailLink && <Link to={`/reservoirs/${r.code}${detailQuery}`} className="btn btn--primary">Xem chi tiết hồ</Link>}
-      </div>
+      {!compact && (
+        <div className="xs__foot">
+          <div className="xs__foot-note">Ngưỡng vận hành theo Quyết định 1865/QĐ-TTg, không phải ngưỡng mất an toàn của đập. Kết quả dự báo mang tính tham khảo.</div>
+          {showDetailLink && <Link to={`/reservoirs/${r.code}${detailQuery}`} className="btn btn--primary">Xem chi tiết hồ</Link>}
+        </div>
+      )}
     </section>
   )
 }

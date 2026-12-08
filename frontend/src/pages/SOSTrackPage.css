@@ -1,0 +1,43 @@
+/* SOS tracking: short lookup bar once found, team first, extras folded away.
+ * Colours only from the design tokens in index.css (light and dark themes). */
+
+.tr h1 { margin-bottom: 1rem; }
+.tr-found { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; padding: 10px 14px; margin-bottom: 1rem; font-size: 14px; color: var(--t-text2); }
+.tr-found strong { color: var(--t-text); letter-spacing: .06em; }
+
+.tr-card { gap: 14px; }
+.tr-card .sos-card__head { align-items: flex-start; }
+.tr-meta { margin-top: 2px !important; font-size: 13px; color: var(--t-text2); }
+
+/* who is coming: the first thing a sender looks for */
+.tr-team { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding: 12px 14px;
+  border-radius: var(--radius-sm); background: var(--c-info-soft); border: 1px solid var(--t-border2); }
+.tr-team__main { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
+.tr-team__main strong { overflow-wrap: break-word; }
+.tr-team__label { font-size: 12px; color: var(--t-text2); }
+.tr-team__call { flex: none; }
+.tr-wait { padding: 10px 14px; border-radius: var(--radius-sm); background: var(--t-panel2); border: 1px solid var(--t-border2); font-size: 14px; color: var(--t-text2); }
+
+.tr-card .steps__item { min-height: 34px; }
+.tr-card .steps__item + .steps__item::before { top: -17px; height: 17px; }
+.tr-card .steps__time { font-size: 13px; }
+
+.tr-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tr-actions .btn { flex: 1 1 auto; justify-content: center; }
+
+/* optional details for the rescue team, closed until asked for */
+.tr-extras { border-top: 1px solid var(--t-border); padding-top: 12px; }
+.tr-extras summary { cursor: pointer; display: flex; flex-direction: column; gap: 2px; list-style: none; }
+.tr-extras summary::-webkit-details-marker { display: none; }
+.tr-extras summary::after { content: "Mở"; align-self: flex-start; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--c-link); }
+.tr-extras[open] summary::after { content: "Thu gọn"; }
+.tr-extras summary:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; border-radius: 6px; }
+.tr-extras__title { font-weight: 700; }
+.tr-extras__sum { font-size: 13px; color: var(--t-text2); }
+.tr-extras .sos-extras { margin: 12px 0 0; padding: 0; border: 0; background: none; }
+.tr-extras .sos-extras > h2 { display: none; }
+
+@media (max-width: 420px) {
+  .tr-actions .btn { flex-basis: 100%; }
+  .tr-team__call { width: 100%; justify-content: center; }
+}

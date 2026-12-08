@@ -5,6 +5,7 @@ import { ROLE_LABELS } from '../auth/roles'
 import Alert from '../components/Alert'
 import Field from '../components/Field'
 import Spinner from '../components/Spinner'
+import { Badge, Drawer, Empty, KV, MoreFilters, PageHead, RowOpen, Section, Tabs, rowProps } from '../admin/ui'
 import { validateEmail, validateFullName, validatePhone } from '../utils/validation'
 
 function useRescueTeams() {
@@ -67,11 +68,10 @@ function CreateUserForm({ teams, onCreated, onCancel }) {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="form card">
-      <h2>Tạo tài khoản đội cứu hộ / admin</h2>
+    <form onSubmit={onSubmit} noValidate className="form">
       <Alert type="error">{error}</Alert>
-      <div className="grid-2">
-        <Field id="new_full_name" label="Họ tên / tên hiển thị" required error={errors.full_name}>
+      <div className="form">
+        <Field id="new_full_name" label="Họ tên" required error={errors.full_name}>
           <input id="new_full_name" value={form.full_name} onChange={set('full_name')} />
         </Field>
         <Field id="new_phone" label="Số điện thoại" required error={errors.phone_number}>
@@ -94,7 +94,7 @@ function CreateUserForm({ teams, onCreated, onCancel }) {
             </select>
           </Field>
         )}
-        <Field id="new_password" label="Mật khẩu" error={errors.password} hint="Để trống để hệ thống tạo mật khẩu ngẫu nhiên">
+        <Field id="new_password" label="Mật khẩu" error={errors.password} hint="Để trống: hệ thống tự tạo">
           <input id="new_password" type="text" value={form.password} onChange={set('password')} autoComplete="off" />
         </Field>
       </div>
@@ -151,7 +151,17 @@ function ChangeRoleForm({ user, teams, onDone, onCancel }) {
   )
 }
 
-function UserRow({ user, me, teams, onChanged, onTempPassword }) {
+const VEHICLES = { rescue_truck: 'Xe cứu hộ', motorbike: 'Xe máy', boat: 'Ca nô' }
+
+function statusBadge(u) {
+  if (!u.is_active) return <Badge tone="bad">Đã khoá</Badge>
+  if (!u.email_verified) return <Badge tone="warn">Chưa xác thực</Badge>
+  return <Badge tone="ok">Hoạt động</Badge>
+}
+const roleBadge = (role) => <Badge tone={role === 'admin' ? 'info' : role === 'rescue_team' ? 'warn' : 'muted'}>{ROLE_LABELS[role]}</Badge>
+
+/** Side panel of one account: contact, lock / unlock, change role, reset password. */
+function UserPanel({ user, me, teams, onChanged, onTempPassword, onClose }) {
   const [editingRole, setEditingRole] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -172,28 +182,21 @@ function UserRow({ user, me, teams, onChanged, onTempPassword }) {
   }
 
   return (
-    <li className={`user-row${user.is_active ? '' : ' user-row--locked'}`}>
-      <div className="user-row__main">
-        <div className="user-row__name">
-          {user.full_name}
-          <span className={`role-badge role-badge--${user.role}`}>{ROLE_LABELS[user.role]}</span>
-          {!user.is_active && <span className="status-badge status-badge--locked">Đã khoá</span>}
-          {!user.email_verified && <span className="status-badge">Chưa xác thực email</span>}
-          {isMe && <span className="status-badge">Bạn</span>}
-        </div>
-        <div className="user-row__meta">
-          <span>{user.email}</span>
-          <a href={`tel:${user.phone_number}`}>{user.phone_number}</a>
-          {user.ward_label && <span>{user.ward_label}</span>}
-          {user.rescue_team_name && <span>Đội: {user.rescue_team_name}</span>}
-        </div>
-      </div>
+    <Drawer label={`Tài khoản ${user.full_name}`} onClose={onClose}
+      title={<>{user.full_name} {roleBadge(user.role)}{isMe && <Badge>Bạn</Badge>}</>}>
+      <div className="row">{statusBadge(user)}</div>
+      <KV rows={[
+        ['Email', user.email],
+        ['Điện thoại', <a key="p" href={`tel:${user.phone_number}`} className="mono">{user.phone_number}</a>],
+        ['Phường/xã', user.ward_label],
+        ['Đội', user.rescue_team_name],
+      ]} />
       {editingRole ? (
         <ChangeRoleForm user={user} teams={teams}
           onDone={(u, msg) => { setEditingRole(false); onChanged(u, msg) }}
           onCancel={() => setEditingRole(false)} />
       ) : (
-        <div className="user-row__actions">
+        <div className="row">
           {user.is_active ? (
             <button className="btn btn--danger-ghost btn--sm" disabled={busy || isMe}
               onClick={() => run('lock', `Khoá tài khoản ${user.email}? Người dùng sẽ bị đăng xuất khỏi mọi thiết bị.`, 'Đã khoá tài khoản.')}>
@@ -213,13 +216,16 @@ function UserRow({ user, me, teams, onChanged, onTempPassword }) {
         </div>
       )}
       {error && <p className="field__error">{error}</p>}
-    </li>
+    </Drawer>
   )
 }
+
+const ROLE_FILTERS = [['', 'Tất cả'], ['citizen', 'Người dân'], ['rescue_team', 'Đội cứu hộ'], ['admin', 'Admin']]
 
 export default function AdminUsersPage() {
   const { user: me } = useAuth()
   const teams = useRescueTeams()
+  const [tab, setTab] = useState('users')
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -227,6 +233,7 @@ export default function AdminUsersPage() {
   const [creating, setCreating] = useState(false)
   const [notice, setNotice] = useState('')
   const [temp, setTemp] = useState(null)
+  const [open, setOpen] = useState(null)
 
   const load = useCallback(async (f) => {
     setLoading(true); setLoadError('')
@@ -252,55 +259,99 @@ export default function AdminUsersPage() {
   }
 
   const setFilter = (key) => (e) => setFilters((f) => ({ ...f, [key]: e.target.value }))
+  const sel = users.find((u) => u.id === open)
 
   return (
-    <div className="page">
-      <div className="page__head">
-        <h1>Quản lý người dùng</h1>
-        {!creating && <button className="btn btn--primary" onClick={() => { setCreating(true); setNotice('') }}>+ Tạo tài khoản</button>}
-      </div>
+    <>
+      <PageHead title="Người dùng và đội" sub={tab === 'users' ? !loading && `${users.length} tài khoản` : `${teams.length} đội cứu hộ`}>
+        <button className="btn btn--primary btn--sm" onClick={() => { setCreating(true); setNotice('') }}>Tạo tài khoản</button>
+      </PageHead>
 
       {temp && <TemporaryPassword label={temp.label} password={temp.password} onClose={() => setTemp(null)} />}
       <Alert type="success">{notice}</Alert>
 
-      {creating && (
-        <CreateUserForm teams={teams} onCancel={() => setCreating(false)}
-          onCreated={(u) => {
-            setCreating(false)
-            setUsers((list) => [u, ...list])
-            setTemp({ label: `Đã tạo tài khoản ${u.full_name} (${u.email})`, password: u.temporary_password })
-          }} />
-      )}
+      <Tabs label="Phần" value={tab} onChange={setTab} tabs={[['users', 'Tài khoản'], ['teams', 'Đội cứu hộ']]} />
 
-      <div className="filters" role="search">
-        <label className="sr-only" htmlFor="f-search">Tìm kiếm</label>
-        <input id="f-search" type="search" placeholder="Tìm theo tên, email, số điện thoại" value={filters.search} onChange={setFilter('search')} />
-        <label className="sr-only" htmlFor="f-role">Vai trò</label>
-        <select id="f-role" value={filters.role} onChange={setFilter('role')}>
-          <option value="">Mọi vai trò</option>
-          {Object.entries(ROLE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        <label className="sr-only" htmlFor="f-active">Trạng thái</label>
-        <select id="f-active" value={filters.is_active} onChange={setFilter('is_active')}>
-          <option value="">Mọi trạng thái</option>
-          <option value="true">Đang hoạt động</option>
-          <option value="false">Đã khoá</option>
-        </select>
-      </div>
-
-      {loadError && <Alert type="error">{loadError}</Alert>}
-      {loading ? <Spinner /> : (
+      {tab === 'users' && (
         <>
-          <p className="muted small">{users.length} tài khoản</p>
-          <ul className="user-list">
-            {users.map((u) => (
-              <UserRow key={u.id} user={u} me={me} teams={teams} onChanged={replace}
-                onTempPassword={(label, password) => { setNotice(''); setTemp({ label: `Đã đặt lại mật khẩu cho ${label}`, password }) }} />
-            ))}
-          </ul>
-          {users.length === 0 && <p className="muted">Không có tài khoản phù hợp.</p>}
+          <div className="a-filters" role="search">
+            <div className="seg" role="group" aria-label="Lọc theo vai trò">
+              {ROLE_FILTERS.map(([v, l]) => (
+                <button key={v} type="button" className="seg__btn" aria-pressed={filters.role === v}
+                  onClick={() => setFilters((f) => ({ ...f, role: v }))}>{l}</button>
+              ))}
+            </div>
+            <label className="sr-only" htmlFor="f-search">Tìm kiếm</label>
+            <input id="f-search" type="search" placeholder="Tên, email, số điện thoại" value={filters.search} onChange={setFilter('search')} />
+            <MoreFilters active={filters.is_active ? 1 : 0}>
+              <label htmlFor="f-active">Trạng thái
+                <select id="f-active" value={filters.is_active} onChange={setFilter('is_active')}>
+                  <option value="">Mọi trạng thái</option>
+                  <option value="true">Đang hoạt động</option>
+                  <option value="false">Đã khoá</option>
+                </select>
+              </label>
+            </MoreFilters>
+          </div>
+          {loadError && <Alert type="error">{loadError}</Alert>}
+          <Section>
+            {loading ? <Spinner /> : users.length === 0 ? <Empty>Không có tài khoản phù hợp</Empty> : (
+              <div className="a-table-wrap">
+                <table className="a-table">
+                  <thead><tr><th>Họ tên</th><th>Vai trò</th><th className="a-hide-sm">Đơn vị</th><th>Trạng thái</th></tr></thead>
+                  <tbody>
+                    {users.map((u) => (
+                      <tr key={u.id} {...rowProps(open === u.id, () => setOpen(u.id), !u.is_active)}>
+                        <td><RowOpen onOpen={() => setOpen(u.id)}>{u.full_name}</RowOpen><div className="a-sub">{u.email}</div></td>
+                        <td>{roleBadge(u.role)}</td>
+                        <td className="a-hide-sm">{u.rescue_team_name || u.ward_label || '—'}</td>
+                        <td>{statusBadge(u)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Section>
         </>
       )}
-    </div>
+
+      {tab === 'teams' && (
+        <Section>
+          {teams.length === 0 ? <Empty>Chưa có đội cứu hộ</Empty> : (
+            <div className="a-table-wrap">
+              <table className="a-table">
+                <thead><tr><th>Đội</th><th>Điện thoại</th><th className="a-hide-sm">Phương tiện</th><th className="a-num">Tài khoản</th></tr></thead>
+                <tbody>
+                  {teams.map((t) => (
+                    <tr key={t.id}>
+                      <td><strong>{t.name}</strong></td>
+                      <td><a href={`tel:${t.phone_number}`} className="mono">{t.phone_number}</a></td>
+                      <td className="a-hide-sm">{(t.vehicles || []).map((v) => VEHICLES[v] || v).join(', ') || '—'}</td>
+                      <td className="a-num">{users.filter((u) => u.rescue_team === t.id).length || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Section>
+      )}
+
+      {sel && (
+        <UserPanel key={sel.id} user={sel} me={me} teams={teams} onChanged={replace} onClose={() => setOpen(null)}
+          onTempPassword={(label, password) => { setNotice(''); setOpen(null); setTemp({ label: `Đã đặt lại mật khẩu cho ${label}`, password }) }} />
+      )}
+      {creating && (
+        <Drawer label="Tạo tài khoản" title="Tạo tài khoản đội cứu hộ / admin" onClose={() => setCreating(false)}>
+          <CreateUserForm teams={teams} onCancel={() => setCreating(false)}
+            onCreated={(u) => {
+              setCreating(false)
+              setUsers((list) => [u, ...list])
+              setTemp({ label: `Đã tạo tài khoản ${u.full_name} (${u.email})`, password: u.temporary_password })
+            }} />
+        </Drawer>
+      )}
+    </>
   )
 }

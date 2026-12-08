@@ -1,0 +1,23 @@
+# MẪU – không tự cài. Linux (systemd): chạy run_scheduler liên tục.
+#   sudo cp deploy/systemd/water-level-scheduler.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now water-level-scheduler
+#   journalctl -u water-level-scheduler -f        # xem nhật ký
+[Unit]
+Description=Water level Da Nang - periodic jobs (run_scheduler)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=water
+WorkingDirectory=/srv/water-level-da-nang/backend
+# secrets live in this file (chmod 600), never in the unit or the repository
+EnvironmentFile=/srv/water-level-da-nang/backend/.env
+ExecStart=/srv/water-level-da-nang/backend/.venv/bin/python manage.py run_scheduler
+Restart=always
+RestartSec=30
+# run_scheduler finishes the job in progress on SIGTERM
+KillSignal=SIGTERM
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target
